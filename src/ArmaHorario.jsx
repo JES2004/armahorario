@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import {
   PAL, EMPTY_SF, uid, mergeSections, mergeImport,
   secKey, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
-  exportLibraryTxt, downloadTextFile,
+  exportLibraryTxt, downloadTextFile, fetchCatalog,
   LS_KEYS, loadLS, saveLS,
 } from "./utils.js";
 import { THEME_CSS, initialTheme } from "./theme.js";
@@ -53,6 +53,8 @@ export default function App() {
   const [txtImport, setTxtImport]   = useState(null);
   const [libraryImport, setLibraryImport] = useState(null);
   const [libraryMsg, setLibraryMsg]       = useState({ text: "", ok: false });
+  const subsRef = useRef(subs);
+  subsRef.current = subs;
   const [exportModal, setExportModal]   = useState(null);
   const [copiedExport, setCopiedExport] = useState(false);
 
@@ -321,14 +323,27 @@ export default function App() {
   };
 
   // ── Handlers: biblioteca ───────────────────────────────────────────────────
+  const openLibrary = (text, emptyMsg) => {
+    const blocks = parseLibraryFile(text);
+    if (!blocks.length) { setLibraryMsg({ text: emptyMsg, ok: false }); setLibraryImport(null); return; }
+    setLibraryMsg({ text: "", ok: false });
+    // subsRef: el catálogo llega de forma asíncrona y las materias pueden haber cambiado
+    setLibraryImport({ items: blocks.map(b => ({ ...b, existingSub: subsRef.current.find(s => s.name.toLowerCase() === b.name.toLowerCase()) || null, selected: b.sections.length > 0 })) });
+  };
+  const handleCatalog = async () => {
+    setLibraryImport(null);
+    setLibraryMsg({ text: "Consultando el catálogo…", ok: true });
+    try {
+      openLibrary(await fetchCatalog(), "El catálogo todavía no tiene materias.");
+    } catch {
+      setLibraryMsg({ text: "No se pudo cargar el catálogo. Revise su conexión e intente de nuevo.", ok: false });
+    }
+  };
   const handleLibraryFile = e => {
     const file = e.target.files[0]; if (!file) return;
     const reader = new FileReader();
     reader.onload = ev => {
-      const blocks = parseLibraryFile(ev.target.result || "");
-      if (!blocks.length) { setLibraryMsg({ text: 'No se detectaron materias. Cada una debe empezar con "### Nombre".', ok: false }); setLibraryImport(null); return; }
-      setLibraryMsg({ text: "", ok: false });
-      setLibraryImport({ items: blocks.map(b => ({ ...b, existingSub: subs.find(s => s.name.toLowerCase() === b.name.toLowerCase()) || null, selected: b.sections.length > 0 })) });
+      openLibrary(ev.target.result || "", 'No se detectaron materias. Cada una debe empezar con "### Nombre".');
     };
     reader.readAsText(file, "UTF-8");
     e.target.value = "";
@@ -467,7 +482,7 @@ ${MOBILE_CSS}`}</style>
             onLibraryFile={handleLibraryFile} libraryImport={libraryImport} libraryMsg={libraryMsg}
             onToggleLibraryItem={toggleLibraryItem} onToggleLibrarySelectAll={toggleLibrarySelectAll}
             onConfirmLibraryImport={confirmLibraryImport} onCancelLibraryImport={cancelLibraryImport}
-            onExportLibrary={handleExportLibrary}
+            onExportLibrary={handleExportLibrary} onLoadCatalog={handleCatalog}
             onNewSemester={handleNewSemester}
             onGoToHorarios={() => setTab("h")}
             disabledSubs={disabledSubs} onToggleDisableSub={toggleDisableSub}

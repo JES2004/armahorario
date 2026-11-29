@@ -594,3 +594,13 @@ export function exportLibraryTxt(subs) {
   }
   return parts.join("\n");
 }
+
+// Catálogo común: biblioteca publicada junto al sitio. Al abrir el HTML como
+// archivo local se consulta la copia publicada en GitHub Pages.
+const CATALOG_PUBLIC_URL = "https://jes2004.github.io/armahorario/catalogo.txt";
+export async function fetchCatalog() {
+  const url = location.protocol.startsWith("http") ? "catalogo.txt" : CATALOG_PUBLIC_URL;
+  const res = await fetch(url, { cache: "no-cache" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
+}

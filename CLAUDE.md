@@ -29,6 +29,10 @@ No hay pruebas automáticas ni linter.
 - `src/hooks/`: `useFriendSlots`, `useComboEngine`, `useManualSchedule`, `useProjectIO`.
 - Los componentes de interfaz están en `src/*.jsx`.
 
+## Catálogo
+
+- `catalogo/materias.txt` (formato biblioteca) se copia a `dist/catalogo.txt`; `fetchCatalog()` en `utils.js` lo carga.
+
 ## Invariantes
 
 - Identificar secciones con `secKey()` (`classNbr` y, si falta, `id`). Lo persistente (anclas, selección manual, favoritos, `comboKey`) debe sobrevivir a una reimportación; `uid()` no es estable.

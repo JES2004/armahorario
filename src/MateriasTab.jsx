@@ -9,7 +9,7 @@ export default function MateriasTab({
   onConfirmTxtImport, onCancelTxtImport,
   onLibraryFile, libraryImport, libraryMsg,
   onToggleLibraryItem, onToggleLibrarySelectAll, onConfirmLibraryImport, onCancelLibraryImport,
-  onExportLibrary, onNewSemester,
+  onExportLibrary, onLoadCatalog, onNewSemester,
   onGoToHorarios,
   disabledSubs, onToggleDisableSub,
   // Estado pass-through → SubjectCard
@@ -74,6 +74,15 @@ export default function MateriasTab({
           📁 .txt
           <input type="file" accept=".txt" multiple onChange={onTxtFile} style={{ display:"none" }}/>
         </label>
+        <button
+          onClick={onLoadCatalog}
+          title="Cargar materias desde el catálogo común (requiere internet)"
+          style={{ display:"flex", alignItems:"center", gap:"6px", background:"var(--border-default)",
+            border:"1px solid var(--border-strong)", borderRadius:"7px", padding:"10px 14px",
+            color:"var(--text-muted)", cursor:"pointer", fontSize:"12px",
+            fontFamily:"inherit", flexShrink:0, fontWeight:600 }}>
+          🌐 Catálogo
+        </button>
         <label title="Importar biblioteca: un solo archivo con varias materias separadas por «### Nombre»"
           style={{ display:"flex", alignItems:"center", gap:"6px", background:"var(--border-default)",
             border:"1px solid var(--border-strong)", borderRadius:"7px", padding:"10px 14px",

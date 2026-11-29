@@ -1,0 +1,3 @@
+Catálogo común de materias.
+Reemplace este archivo por la biblioteca exportada desde la aplicación (botón "📤 Biblioteca").
+Las líneas anteriores a la primera "### Materia" se ignoran.

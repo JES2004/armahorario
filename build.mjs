@@ -2,7 +2,7 @@
 //   node build.mjs           compila una vez
 //   node build.mjs --watch   recompila cada vez que se guarda un archivo
 import * as esbuild from "esbuild";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 
 const watch = process.argv.includes("--watch");
 
@@ -52,6 +52,7 @@ const generarHtml = {
       await mkdir("dist", { recursive: true });
       await writeFile("dist/ArmaHorario.html", html, "utf8");
       await writeFile("dist/index.html", html, "utf8"); // página de inicio en GitHub Pages
+      await copyFile("catalogo/materias.txt", "dist/catalogo.txt");
       const kb = (Buffer.byteLength(html) / 1024).toFixed(0);
       console.log(`[${hora}] Listo: dist/ArmaHorario.html y dist/index.html (${kb} KB)`);
     });

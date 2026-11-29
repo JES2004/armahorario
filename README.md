@@ -12,6 +12,7 @@ Combinador de horarios para estudiantes universitarios. Genera y compara combina
 - Respaldo del proyecto en JSON y biblioteca de materias en `.txt`.
 - Tema claro y oscuro.
 - Vista adaptada a celulares.
+- Catálogo común de materias (requiere internet).
 - Funciona sin internet, con la fuente Outfit incluida (licencia SIL OFL 1.1).
 
 ## Requisitos (Windows)
@@ -53,6 +54,21 @@ Cada `push` a `main` compila el proyecto y lo publica en <https://jes2004.github
 Configuración única: en **Settings > Pages > Build and deployment > Source**, seleccione **GitHub Actions**.
 
 Los datos del sitio publicado y los del archivo local se guardan por separado. Para pasarlos de uno a otro, use un respaldo.
+
+## Catálogo común de materias
+
+El botón **🌐 Catálogo** carga las materias publicadas en `catalogo/materias.txt`. Cada persona elige cuáles importar y sus preferencias siguen en su navegador. Importar de nuevo actualiza las secciones por número de clase.
+
+Para publicar una versión nueva, exporte la biblioteca desde la aplicación (**📤 Biblioteca**) y ejecute:
+
+```powershell
+Copy-Item $HOME\Downloads\armahorario-biblioteca.txt catalogo\materias.txt
+git add catalogo/materias.txt
+git commit -m "Actualizar catálogo"
+git push
+```
+
+Si el navegador renombró la descarga, ajuste el nombre. El archivo es público: revíselo antes de publicarlo.
 
 ## Uso de la aplicación
 
