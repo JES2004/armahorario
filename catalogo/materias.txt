@@ -1,3 +1,43 @@
-Catálogo común de materias.
-Reemplace este archivo por la biblioteca exportada desde la aplicación (botón "📤 Biblioteca").
-Las líneas anteriores a la primera "### Materia" se ignoran.
+### Laboratorio de Redes
+<span id="MTG_CLASS_NBR$span$0">3120</span>
+<div id="MTG_DAYTIME$0">MI VI 2:00PM - 4:00PM</div>
+<div id="MTG_ROOM$0">LB012-P802 / SC003-P506</div>
+<div id="MTG_INSTR$0">GUSTAVO ADOLFO RAMIREZ ESPINOSA</div>
+<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$0"><img alt="Abierta"/></div>
+<span id="MTG_CLASS_NBR$span$1">6981</span>
+<div id="MTG_DAYTIME$1">LU 9:00AM - 11:00AM
+MI 11:00AM - 1:00PM</div>
+<div id="MTG_ROOM$1">LB012-P802</div>
+<div id="MTG_INSTR$1">LUIS CARLOS TRUJILLO ARBOLEDA</div>
+<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$1"><img alt="Abierta"/></div>
+
+### Emprendimiento Tecnológico
+<span id="MTG_CLASS_NBR$span$0">3067</span>
+<div id="MTG_DAYTIME$0">MA 4:00PM - 7:00PM</div>
+<div id="MTG_ROOM$0">SC002-P204</div>
+<div id="MTG_INSTR$0">MARTHA LUCIA ZEQUERA DIAZ</div>
+<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$0"><img alt="Abierta"/></div>
+<span id="MTG_CLASS_NBR$span$1">3212</span>
+<div id="MTG_DAYTIME$1">JU 2:00PM - 5:00PM</div>
+<div id="MTG_ROOM$1">SC002-P207</div>
+<div id="MTG_INSTR$1">MARTHA LUCIA ZEQUERA DIAZ</div>
+<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$1"><img alt="Abierta"/></div>
+
+### Trabajo de Grado
+<span id="MTG_CLASS_NBR$span$0">3124</span>
+<div id="MTG_DAYTIME$0">SA 11:00AM - 2:00PM</div>
+<div id="MTG_ROOM$0">SA094-P305</div>
+<div id="MTG_INSTR$0">LUISA FERNANDA GARCIA VARGAS</div>
+<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$0"><img alt="Abierta"/></div>
+
+### Inteligencia Artificial
+<span id="MTG_CLASS_NBR$span$0">3125</span>
+<div id="MTG_DAYTIME$0">MA JU 7:00AM - 9:00AM</div>
+<div id="MTG_ROOM$0">SC067-P110 / No requiere salón</div>
+<div id="MTG_INSTR$0">ALEXANDER CAICEDO DORADO</div>
+<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$0"><img alt="Abierta"/></div>
+<span id="MTG_CLASS_NBR$span$1">6636</span>
+<div id="MTG_DAYTIME$1">MI VI 7:00AM - 9:00AM</div>
+<div id="MTG_ROOM$1">SC002-P401 / SC067-S004</div>
+<div id="MTG_INSTR$1">JOHAN SEBASTIAN PEÑA CAMPOS</div>
+<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$1"><img alt="Abierta"/></div>
