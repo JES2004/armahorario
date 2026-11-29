@@ -604,3 +604,6 @@ export async function fetchCatalog() {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 }
+
+// Para búsquedas: ignora mayúsculas y tildes
+export const normalizeText = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

@@ -349,7 +349,12 @@ export default function App() {
     e.target.value = "";
   };
   const toggleLibraryItem      = i => setLibraryImport(p => ({ items: p.items.map((it, j) => j === i ? { ...it, selected: !it.selected } : it) }));
-  const toggleLibrarySelectAll = () => setLibraryImport(p => { const all = p.items.every(it => it.selected || !it.sections.length); return { items: p.items.map(it => it.sections.length ? { ...it, selected: !all } : it) }; });
+  // Recibe los índices visibles para respetar el filtro del buscador
+  const toggleLibrarySelectAll = indices => setLibraryImport(p => {
+    const set = new Set(indices);
+    const all = p.items.every((it, j) => !set.has(j) || it.selected || !it.sections.length);
+    return { items: p.items.map((it, j) => set.has(j) && it.sections.length ? { ...it, selected: !all } : it) };
+  });
   const cancelLibraryImport    = () => { setLibraryImport(null); setLibraryMsg({ text: "", ok: false }); };
   const confirmLibraryImport   = () => {
     if (!libraryImport) return;

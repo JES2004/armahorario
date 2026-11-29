@@ -13,7 +13,7 @@ input:not([type="checkbox"]),select,textarea{font-size:16px !important}
 .ah-tabs>button{flex:1;padding-left:4px !important;padding-right:4px !important}
 .ah-add{flex-wrap:wrap}
 .ah-add>input{flex-basis:100% !important}
-.ah-add>button,.ah-add>label{flex:1 1 auto !important;justify-content:center;min-height:36px}
+.ah-add>button,.ah-add>label,.ah-add>.ah-menu{flex:1 1 auto !important;justify-content:center;min-height:36px}
 .ah-sub-head{flex-wrap:wrap;row-gap:6px !important}
 .ah-sub-name{flex-basis:calc(100% - 20px)}
 .ah-sub-head input[type="number"]{width:44px !important}

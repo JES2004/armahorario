@@ -1,6 +1,10 @@
-import { DS } from "./utils.js";
+import { useState } from "react";
+import { DS, normalizeText } from "./utils.js";
+import LibraryMenu from "./LibraryMenu.jsx";
 import { profLabel } from "./utils.js";
 import SubjectCard from "./SubjectCard.jsx";
+
+const SEARCH_FROM = 6;
 
 export default function MateriasTab({
   displaySubs, exSub, combosCount, showGoButton,
@@ -28,6 +32,13 @@ export default function MateriasTab({
   onOpenReImp, onCloseReImp, onReImpTextChange, onReImpDetect, onDoReImp,
   INP,
 }) {
+  // Buscador del selector de biblioteca/catálogo: solo aparece si hay muchas materias
+  const [libQuery, setLibQuery] = useState("");
+  const libItems = libraryImport?.items || [];
+  const showLibSearch = libItems.length > SEARCH_FROM;
+  const q = showLibSearch ? normalizeText(libQuery.trim()) : "";
+  const libVisible = libItems.map((it, i) => ({ it, i })).filter(v => normalizeText(v.it.name).includes(q));
+
   return (
     <div>
       {/* Leyenda de tipos */}
@@ -75,7 +86,7 @@ export default function MateriasTab({
           <input type="file" accept=".txt" multiple onChange={onTxtFile} style={{ display:"none" }}/>
         </label>
         <button
-          onClick={onLoadCatalog}
+          onClick={() => { setLibQuery(""); onLoadCatalog(); }}
           title="Cargar materias desde el catálogo común (requiere internet)"
           style={{ display:"flex", alignItems:"center", gap:"6px", background:"var(--border-default)",
             border:"1px solid var(--border-strong)", borderRadius:"7px", padding:"10px 14px",
@@ -83,23 +94,7 @@ export default function MateriasTab({
             fontFamily:"inherit", flexShrink:0, fontWeight:600 }}>
           🌐 Catálogo
         </button>
-        <label title="Importar biblioteca: un solo archivo con varias materias separadas por «### Nombre»"
-          style={{ display:"flex", alignItems:"center", gap:"6px", background:"var(--border-default)",
-            border:"1px solid var(--border-strong)", borderRadius:"7px", padding:"10px 14px",
-            color:"var(--text-muted)", cursor:"pointer", fontSize:"12px",
-            fontFamily:"inherit", flexShrink:0, fontWeight:600 }}>
-          📚 Biblioteca
-          <input type="file" accept=".txt" onChange={onLibraryFile} style={{ display:"none" }}/>
-        </label>
-        <button
-          onClick={onExportLibrary}
-          title="Exportar todas las materias como biblioteca .txt (re-importable)"
-          style={{ display:"flex", alignItems:"center", gap:"6px", background:"var(--border-default)",
-            border:"1px solid var(--border-strong)", borderRadius:"7px", padding:"10px 14px",
-            color:"var(--text-muted)", cursor:"pointer", fontSize:"12px",
-            fontFamily:"inherit", flexShrink:0, fontWeight:600 }}>
-          📤 Biblioteca
-        </button>
+        <LibraryMenu onImport={e => { setLibQuery(""); onLibraryFile(e); }} onExport={onExportLibrary}/>
       </div>
 
       {/* Confirmación importación .txt — uno o varios archivos a la vez */}
@@ -165,15 +160,23 @@ export default function MateriasTab({
             <div style={{ fontSize:"11px", fontWeight:700, color:"var(--green)" }}>
               📚 Biblioteca — {libraryImport.items.length} materia{libraryImport.items.length>1?"s":""} detectada{libraryImport.items.length>1?"s":""}
             </div>
-            <button onClick={onToggleLibrarySelectAll}
+            <button onClick={() => onToggleLibrarySelectAll(libVisible.map(v => v.i))}
               style={{ background:"none", border:"1px solid var(--border-strong)", borderRadius:"5px",
                 padding:"3px 9px", color:"var(--text-secondary)", cursor:"pointer",
                 fontFamily:"inherit", fontSize:"10px", fontWeight:600 }}>
-              Marcar/desmarcar todas
+              Marcar/desmarcar {q ? "visibles" : "todas"}
             </button>
           </div>
+          {showLibSearch && (
+            <input type="search" value={libQuery} onChange={e => setLibQuery(e.target.value)}
+              placeholder="Buscar materia..." aria-label="Buscar materia"
+              style={{ ...INP, width:"100%", boxSizing:"border-box", padding:"8px 10px", fontSize:"12px", marginBottom:"8px" }}/>
+          )}
           <div style={{ maxHeight:"230px", overflowY:"auto", marginBottom:"10px" }}>
-            {libraryImport.items.map((it, i) => (
+            {!libVisible.length && (
+              <div style={{ padding:"10px 4px", fontSize:"12px", color:"var(--text-tertiary)" }}>Ninguna materia coincide.</div>
+            )}
+            {libVisible.map(({ it, i }) => (
               <label key={i} style={{ display:"flex", alignItems:"center", gap:"9px",
                 padding:"7px 4px", borderBottom:"1px solid var(--border-subtle)", fontSize:"12px",
                 cursor:it.sections.length ? "pointer" : "default",

@@ -59,7 +59,7 @@ Los datos del sitio publicado y los del archivo local se guardan por separado. P
 
 El botón **🌐 Catálogo** carga las materias publicadas en `catalogo/materias.txt`. Cada persona elige cuáles importar y sus preferencias siguen en su navegador. Importar de nuevo actualiza las secciones por número de clase.
 
-Para publicar una versión nueva, exporte la biblioteca desde la aplicación (**📤 Biblioteca**) y ejecute:
+Para publicar una versión nueva, exporte la biblioteca desde la aplicación (**📚 Biblioteca ▾ > Exportar**) y ejecute:
 
 ```powershell
 Copy-Item $HOME\Downloads\armahorario-biblioteca.txt catalogo\materias.txt
@@ -99,6 +99,7 @@ src/
   SubjectCard.jsx      Tarjeta de materia
   Calendar.jsx         Calendario semanal
   StatusBadge.jsx      Estado de la sección
+  LibraryMenu.jsx      Menú de biblioteca
   ExportModal.jsx      Exportación de horario
   ProjectModal.jsx     Respaldo del proyecto
   hooks/               Lógica de estado
