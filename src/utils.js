@@ -1,0 +1,596 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Constantes
+// ─────────────────────────────────────────────────────────────────────────────
+import html2canvas from "html2canvas";
+
+export const DAYS = ["L","M","X","J","V","S"];
+export const DS   = { L:"Lun", M:"Mar", X:"Mié", J:"Jue", V:"Vie", S:"Sáb" };
+// 16 tonos en vez de 8, ordenados para que dos colores consecutivos en el
+// ciclo (p.ej. la 1ª y 2ª materia agregada) queden lo más separados posible
+// en el círculo cromático. Antes el ámbar (índice 0) y el naranja (índice 5)
+// eran vecinos y se confundían con apenas 6 materias — ahora colores de la
+// misma familia de tono (p.ej. ámbar/naranja) quedan a 9 posiciones de
+// distancia, así que hacen falta 10+ materias para que se repita la familia.
+export const PAL  = [
+  "#f59e0b", // ámbar
+  "#3b82f6", // azul
+  "#ec4899", // rosa
+  "#22c55e", // verde
+  "#a78bfa", // violeta
+  "#06b6d4", // cian
+  "#f43f5e", // rojo rosado
+  "#84cc16", // lima
+  "#8b5cf6", // morado
+  "#fb923c", // naranja
+  "#14b8a6", // verde azulado
+  "#e879f9", // fucsia
+  "#facc15", // amarillo
+  "#60a5fa", // azul cielo
+  "#fb7185", // coral
+  "#4ade80", // menta
+];
+// Versión legible del color de una materia para usarlo como texto.
+// Las variables --ink-* se definen por tema en ArmaHorario.jsx; un color
+// ajeno a PAL (proyectos importados) se devuelve sin cambios.
+export const ink = c => PAL.includes(c) ? `var(--ink-${c.slice(1)}, ${c})` : c;
+export const H0 = 6, H1 = 22, PH = 60;
+export const EMPTY_SF = { classNbr:"", professor:"", classroom:"", slots:[{day:"L",start:"07:00",end:"09:00"}], status:"" };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tiempo
+// ─────────────────────────────────────────────────────────────────────────────
+const _toMinCache = Object.create(null);
+export const toMin = t => {
+  if (t in _toMinCache) return _toMinCache[t];
+  const [h,m] = t.split(":").map(Number);
+  return (_toMinCache[t] = h*60+m);
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Identificadores
+// ─────────────────────────────────────────────────────────────────────────────
+// crypto.randomUUID() (UUID v4 nativo) es la opción ideal, pero solo está
+// disponible en "contexto seguro" (HTTPS, localhost o file://) — si este HTML
+// se aloja en un sitio sin HTTPS, el método ni siquiera existe ahí (queda
+// undefined, no tira error). Para ese caso usamos crypto.getRandomValues(),
+// que SÍ funciona sin contexto seguro y tiene soporte desde 2011 (incluso
+// IE11) — con eso armamos un UUID v4 a mano, igual de robusto contra
+// colisiones que randomUUID(). Math.random() queda solo como último recurso
+// para un entorno sin Web Crypto API en absoluto (no debería pasar hoy).
+export const uid = () => {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40; // versión 4
+    b[8] = (b[8] & 0x3f) | 0x80; // variante RFC 4122
+    const h = [...b].map(x => x.toString(16).padStart(2,"0"));
+    return `${h.slice(0,4).join("")}-${h.slice(4,6).join("")}-${h.slice(6,8).join("")}-${h.slice(8,10).join("")}-${h.slice(10,16).join("")}`;
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Persistencia local (localStorage)
+// ─────────────────────────────────────────────────────────────────────────────
+// Defensivo a propósito: si este HTML se previsualiza dentro de un iframe con
+// sandbox (p.ej. la vista de artifacts de Claude.ai) leer/escribir localStorage
+// puede lanzar una excepción. Por eso todo acceso va envuelto en try/catch —
+// si falla, la app sigue funcionando normal, simplemente sin persistencia.
+// Abierto como archivo local o alojado en un sitio normal, funciona sin problema.
+export const LS_KEYS = {
+  subs:       "armahorario-subs",
+  prefs:      "armahorario-prefs",
+  skipClosed: "armahorario-skip-closed",
+  locked:     "armahorario-locked",
+  excluded:   "armahorario-excluded",
+  favorites:  "armahorario-favorites",
+  manual:     "armahorario-manual",
+  theme:      "armahorario-theme",
+  disabled:   "armahorario-disabled-subs",
+};
+
+export function downloadTextFile(filename, text, type = "text/plain") {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export function loadLS(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw == null ? fallback : JSON.parse(raw);
+  } catch { return fallback; }
+}
+
+export function saveLS(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sandbox u otro bloqueo: ignorar */ }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Choque de horarios
+// ─────────────────────────────────────────────────────────────────────────────
+export function clashesWithCombo(section, combo) {
+  for (const ex of combo)
+    for (const slA of section.slots)
+      for (const slB of ex.slots)
+        if (slA.day===slB.day && toMin(slA.start)<toMin(slB.end) && toMin(slB.start)<toMin(slA.end))
+          return true;
+  return false;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Representación binaria del horario semanal (weekMask)
+// ─────────────────────────────────────────────────────────────────────────────
+// Resolución de 5 min por bloque. 1 bit = 1 bloque ocupado. Permite detectar
+// choques con (maskA & maskB) !== 0n en tiempo O(1) en vez de comparar franja
+// por franja (O(slotsA × slotsB)).
+const BLOCK_MIN  = 5;
+const DAY_BLOCKS = ((H1 - H0) * 60) / BLOCK_MIN;
+const DAY_IDX    = { L:0, M:1, X:2, J:3, V:4, S:5 };
+
+export function computeWeekMask(slots) {
+  let mask = 0n;
+  for (const sl of slots) {
+    const dayIdx = DAY_IDX[sl.day];
+    if (dayIdx === undefined) continue;
+    const startMin = Math.max(0, toMin(sl.start) - H0*60);
+    const endMin   = Math.min(DAY_BLOCKS*BLOCK_MIN, toMin(sl.end) - H0*60);
+    if (endMin <= startMin) continue;
+    const startBlock = Math.floor(startMin / BLOCK_MIN);
+    const endBlock   = Math.ceil(endMin / BLOCK_MIN);
+    const width = BigInt(endBlock - startBlock);
+    mask |= ((1n << width) - 1n) << BigInt(dayIdx*DAY_BLOCKS + startBlock);
+  }
+  return mask;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Generador de combinaciones por backtracking con poda
+// ─────────────────────────────────────────────────────────────────────────────
+// Reemplaza el viejo cartProd(...).filter(hasClash). En vez de construir TODAS
+// las combinaciones y descartar las inválidas después, descarta una sección en
+// cuanto choca con lo ya elegido, sin seguir explorando ese camino. Cada
+// sección en `pools` debe traer `weekMask` precalculado (ver computeWeekMask).
+//
+// maxResults es un límite de seguridad: incluso con poda perfecta, si el
+// número de combinaciones VÁLIDAS es enorme (pocas materias con muy poco
+// choque entre ellas), seguir generando y luego ordenar/guardar/renderizar
+// todo puede congelar el navegador. Al llegar al límite se corta la búsqueda
+// y se marca `truncated:true` para que la interfaz pueda avisar.
+export const DEFAULT_MAX_COMBOS = 25000;
+
+export function backtrackCombos(pools, maxResults = DEFAULT_MAX_COMBOS) {
+  const n = pools.length;
+  if (n === 0) return { combos:[], truncated:false };
+  for (let i=0; i<n; i++) if (pools[i].length === 0) return { combos:[], truncated:false };
+  const results = [];
+  const combo = new Array(n);
+  let truncated = false;
+
+  function go(i, usedMask) {
+    const pool = pools[i];
+    const isLast = i === n-1;
+    for (let k=0; k<pool.length; k++) {
+      const sec = pool[k];
+      if ((sec.weekMask & usedMask) !== 0n) continue; // poda: ni se construye el resto
+      combo[i] = sec;
+      if (isLast) {
+        results.push(combo.slice());
+        if (results.length >= maxResults) { truncated = true; return; }
+      } else {
+        go(i+1, usedMask | sec.weekMask);
+        if (truncated) return;
+      }
+    }
+  }
+  go(0, 0n);
+  return { combos:results, truncated };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Clave estable de sección (classNbr > id)
+// ─────────────────────────────────────────────────────────────────────────────
+// El id interno de una sección cambia al re-importar (sobre todo en modo
+// "Reemplazar todo"), pero classNbr (Nro de Clase de PeopleSoft) no — viene del
+// sistema y se mantiene igual entre re-importaciones. Por eso, todo lo que
+// necesite "recordar" una sección específica entre sesiones o re-imports
+// (favoritos, anclajes, selección manual) debe guardar esta clave en vez del
+// id crudo. Si una sección no tiene classNbr (creada/editada a mano), cae a
+// su id, igual que antes.
+export const secKey = sec => sec.classNbr || sec.id;
+
+// Fusiona secciones importadas con las existentes sin duplicar.
+// Con classNbr: actualiza la existente conservando su id; un campo vacío no borra el anterior.
+// Sin classNbr: solo se omite si es idéntica a otra que tampoco lo tenga.
+export function mergeSections(existing, incoming) {
+  const sections = [...existing];
+  const firma = s => JSON.stringify([s.professor || "", s.classroom || "", (s.slots || []).map(f => [f.day, f.start, f.end])]);
+  let added = 0, updated = 0;
+  for (const ns of incoming) {
+    const i = sections.findIndex(s => ns.classNbr
+      ? s.classNbr === ns.classNbr
+      : !s.classNbr && firma(s) === firma(ns));
+    if (i < 0) { sections.push({ id: uid(), ...ns }); added++; continue; }
+    const cambios = Object.fromEntries(Object.entries(ns).filter(([k, v]) =>
+      k !== "id" && (Array.isArray(v) ? v.length > 0 : v !== "" && v != null)));
+    const nueva = { ...sections[i], ...cambios };
+    if (JSON.stringify(nueva) !== JSON.stringify(sections[i])) { sections[i] = nueva; updated++; }
+  }
+  return { sections, added, updated };
+}
+
+// Importación de varias materias (.txt y biblioteca): empareja por nombre.
+export function mergeImport(subs, items) {
+  const next = [...subs];
+  let added = 0, updated = 0;
+  for (const it of items) {
+    let i = next.findIndex(s => s.name.toLowerCase() === it.name.toLowerCase());
+    if (i < 0) {
+      i = next.push({ id: uid(), name: it.name, color: PAL[next.length % PAL.length], sections: [], role: "core", credits: 0 }) - 1;
+    }
+    const r = mergeSections(next[i].sections, it.sections);
+    next[i] = { ...next[i], sections: r.sections };
+    added += r.added; updated += r.updated;
+  }
+  return { subs: next, added, updated };
+}
+export const findByKey = (sections, key) => sections.find(s => secKey(s) === key);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Combinaciones
+// ─────────────────────────────────────────────────────────────────────────────
+export const comboKey = combo => combo.map(secKey).sort().join("|");
+
+export const dailySpan = slots => {
+  const d={};
+  for (const s of slots) { if(!d[s.day]) d[s.day]=[]; d[s.day].push(s); }
+  return Object.values(d).reduce(
+    (sum,v) => sum + Math.max(...v.map(s=>toMin(s.end))) - Math.min(...v.map(s=>toMin(s.start))), 0
+  );
+};
+
+export const countDays = slots => new Set(slots.map(s=>s.day)).size;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tiempo libre compartido
+// ─────────────────────────────────────────────────────────────────────────────
+export function sharedFreeMinutes(friendSlots, mySlots) {
+  const W0=H0*60, W1=H1*60;
+  let total=0;
+  for (const day of DAYS) {
+    const busy = [...friendSlots,...mySlots]
+      .filter(sl=>sl.day===day)
+      .map(sl=>[toMin(sl.start),toMin(sl.end)])
+      .sort((a,b)=>a[0]-b[0]);
+    const merged=[];
+    for (const [s,e] of busy) {
+      if (merged.length && s<=merged[merged.length-1][1])
+        merged[merged.length-1][1]=Math.max(merged[merged.length-1][1],e);
+      else merged.push([s,e]);
+    }
+    let usedMin=0;
+    for (const [s,e] of merged) {
+      const cs=Math.max(s,W0), ce=Math.min(e,W1);
+      if (ce>cs) usedMin+=ce-cs;
+    }
+    total+=(W1-W0)-usedMin;
+  }
+  return total;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Motor de puntuación de combinaciones
+// ─────────────────────────────────────────────────────────────────────────────
+// Antes, cada modo de orden (sortArr en ArmaHorario.jsx) recalculaba flatMap,
+// Math.min/max y demás métricas DENTRO del comparador de sort() — eso corre
+// O(n log n) veces, una por cada comparación entre dos combinaciones, en vez
+// de una vez por combinación. computeComboScore() hace un solo recorrido de
+// las franjas de UNA combinación y deja cacheado todo lo que cualquier
+// criterio de orden pueda necesitar; sortCombosByScore() la llama una vez por
+// combinación (mapeo, O(n)) y luego ordena usando esos valores ya calculados.
+export function computeComboScore(combo, friendSlots) {
+  const slots = combo.flatMap(s => s.slots);
+  const totalDays = countDays(slots);
+  const span = dailySpan(slots); // "compactación": suma de huecos+clases por día, menor = más compacto
+  const weeklyMinutes = slots.reduce((acc, sl) => acc + (toMin(sl.end) - toMin(sl.start)), 0);
+
+  const byDay = {};
+  for (const sl of slots) {
+    const st = toMin(sl.start);
+    if (byDay[sl.day] === undefined || st < byDay[sl.day]) byDay[sl.day] = st;
+  }
+  const dayStarts = Object.values(byDay);
+  const avgStartMin = dayStarts.length ? dayStarts.reduce((a,b) => a+b, 0) / dayStarts.length : null;
+  const minStartMin = slots.length ? slots.reduce((mn, sl) => Math.min(mn, toMin(sl.start)), Infinity)  : null;
+  const maxEndMin   = slots.length ? slots.reduce((mx, sl) => Math.max(mx, toMin(sl.end)),  -Infinity) : null;
+
+  return {
+    totalDays, span, weeklyMinutes, avgStartMin, minStartMin, maxEndMin,
+    freeDays: DAYS.length - totalDays,
+    // Secciones sin salón físico asignado (vacío en PeopleSoft = virtual o aún sin definir).
+    noClassroomCount: combo.filter(s => !s.classroom || !s.classroom.trim()).length,
+    sharedFree: friendSlots?.length ? sharedFreeMinutes(friendSlots, slots) : 0,
+  };
+}
+
+export const fmtTime = m =>
+  m == null ? null : `${String(Math.floor(m/60)).padStart(2,"0")}:${String(Math.round(m%60)).padStart(2,"0")}`;
+
+// Cada modo de orden es una lista de [campo, dirección] aplicados en cascada:
+// si el primer campo empata entre dos combinaciones, decide el segundo, y así
+// sucesivamente ("primero menos días, luego más compacto, luego entra más
+// temprano"). El desempate final — menos secciones sin salón asignado — aplica
+// siempre, para todos los modos, como último criterio.
+export const SORT_KEYS = {
+  compact:     [["span","asc"],        ["totalDays","asc"], ["avgStartMin","asc"]],
+  fewer_days:  [["totalDays","asc"],   ["span","asc"],      ["avgStartMin","asc"]],
+  late:        [["minStartMin","desc"],["span","asc"],      ["totalDays","asc"]],
+  early_end:   [["maxEndMin","asc"],   ["span","asc"],      ["totalDays","asc"]],
+  shared_free: [["sharedFree","desc"], ["span","asc"],      ["totalDays","asc"]],
+};
+
+// Catálogo de criterios disponibles para el modo "Personalizado" — el usuario
+// elige hasta 3, en el orden que quiera (1º decide, 2º desempata, 3º
+// desempata el desempate). Reutiliza exactamente los mismos campos que ya
+// calcula computeComboScore(), así que no hay que duplicar lógica de cálculo.
+export const CRITERIA_OPTIONS = [
+  { key:"span",             label:"Compactación (menos baches en el día)" },
+  { key:"totalDays",        label:"Días a la semana" },
+  { key:"avgStartMin",      label:"Hora de entrada promedio" },
+  { key:"minStartMin",      label:"Hora de inicio" },
+  { key:"maxEndMin",        label:"Hora de fin" },
+  { key:"freeDays",         label:"Días completamente libres" },
+  { key:"noClassroomCount", label:"Secciones sin aula asignada" },
+  { key:"weeklyMinutes",    label:"Horas de clase por semana" },
+  { key:"sharedFree",       label:"Tiempo libre compartido con amigo" },
+];
+
+export function compareScores(a, b, keys) {
+  for (const [key, dir] of keys) {
+    const av = a[key] ?? 0, bv = b[key] ?? 0;
+    if (av !== bv) return dir === "asc" ? av - bv : bv - av;
+  }
+  return a.noClassroomCount - b.noClassroomCount;
+}
+
+// Paquete A – H2/B1: devuelve {sortedCombos, scoreMap: Map<combo,{score,key}>}.
+// ArmaHorario.jsx lee scores en O(1) y filtra favoritos sin llamar comboKey() por render.
+export function sortCombosByScore(combos, sortMode, friendSlots, customKeys) {
+  const keys = sortMode === "custom" && customKeys?.length
+    ? customKeys.filter(c => c?.key).map(c => [c.key, c.dir || "asc"])
+    : (SORT_KEYS[sortMode] || SORT_KEYS.compact);
+  const scored = combos.map(combo => ({
+    combo,
+    score: computeComboScore(combo, friendSlots),
+    key:   comboKey(combo),
+  }));
+  scored.sort((a, b) => compareScores(a.score, b.score, keys));
+  const scoreMap = new Map(scored.map(x => [x.combo, { score: x.score, key: x.key }]));
+  return { sortedCombos: scored.map(x => x.combo), scoreMap };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Parser PeopleSoft
+// ─────────────────────────────────────────────────────────────────────────────
+function normDay(token) {
+  const tl=token.trim().toLowerCase(); if(!tl) return null;
+  if(tl==="l"||tl.startsWith("lu")) return "L";
+  if(tl==="m"||tl.startsWith("ma")) return "M";
+  if(tl==="x"||tl.startsWith("mi")) return "X";
+  if(tl==="j"||tl.startsWith("ju")) return "J";
+  if(tl==="v"||tl.startsWith("vi")) return "V";
+  if(tl==="s"||tl.startsWith("sa")||tl.startsWith("sá")) return "S";
+  return null;
+}
+
+function convertTime(raw) {
+  const m=raw.replace(/\s/g,"").match(/^(\d+):(\d+)(AM|PM)$/i); if(!m) return null;
+  let h=parseInt(m[1]); const mm=m[2],ap=m[3].toUpperCase();
+  if(ap==="PM"&&h!==12) h+=12; if(ap==="AM"&&h===12) h=0;
+  return `${String(h).padStart(2,"0")}:${mm}`;
+}
+
+export function parseDaytime(dt) {
+  if(!dt) return [];
+  const slots=[];
+  for (const line of dt.split(/[\n\r]+/).map(l=>l.trim()).filter(Boolean)) {
+    const re=/(\d+:\d+\s*[AP]M)\s*-\s*(\d+:\d+\s*[AP]M)/gi;
+    let m,last=0;
+    while((m=re.exec(line))!==null) {
+      const start=convertTime(m[1]),end=convertTime(m[2]);
+      if(!start||!end) { last=re.lastIndex; continue; }
+      const prefix=line.substring(last,m.index).trim();
+      prefix.split(/\s+/).map(normDay).filter(Boolean).forEach(day=>slots.push({day,start,end}));
+      last=re.lastIndex;
+    }
+  }
+  return slots;
+}
+
+export const dedup = (raw="") =>
+  [...new Set(raw.split(/[\n\r]+/).map(s=>s.trim()).filter(Boolean))].join(" / ");
+
+function mkSec(classNbr,dtText,roomText,instrText,statusText) {
+  return { classNbr, professor:dedup(instrText), classroom:dedup(roomText), slots:parseDaytime(dtText), status:statusText };
+}
+
+function parseFromText(text) {
+  const classNbr =(text.match(/Clase:\s*(\d+)/i)||[])[1]||"";
+  const dtRaw    =(text.match(/D[ií]as y Horas:\s*(.+?)(?:\s+Aula:|$)/i)||[])[1]?.trim()||"";
+  const classroom=dedup((text.match(/Aula:\s*([^\n]+)/i)||[])[1]||"");
+  const professor=(text.match(/Instructor:\s*(.+?)(?:\s+Estado:|$)/i)||[])[1]?.trim()||"";
+  return { classNbr, professor, classroom, slots:parseDaytime(dtRaw), status:"" };
+}
+
+// El HTML importado no es de confianza: DOMParser lo analiza en un documento
+// aparte que no ejecuta scripts ni manejadores como onerror. No usar innerHTML.
+const parseInerte = html => new DOMParser().parseFromString(html, "text/html");
+
+export function parseFromHTML(html) {
+  const div=parseInerte(html);
+  const sp=div.querySelector("[id*=\"MTG_CLASS_NBR$span\"]");
+  if(!sp) return { classNbr:"",professor:"",classroom:"",slots:[],status:"" };
+  const n=(sp.id.match(/\$span\$(\d+)/)||[])[1]||"";
+  const img=div.querySelector("[id^=\"win0divDERIVED_CLSRCH_SSR_STATUS_LONG\"]")?.querySelector("img");
+  return mkSec(sp.textContent?.trim()||"",
+    div.querySelector(`[id="MTG_DAYTIME$${n}"]`)?.textContent||"",
+    div.querySelector(`[id="MTG_ROOM$${n}"]`)?.textContent||"",
+    div.querySelector(`[id="MTG_INSTR$${n}"]`)?.textContent||"",
+    img?.getAttribute("alt")||"");
+}
+
+export function parseBulkHTML(html) {
+  const div=parseInerte(html);
+  return Array.from(div.querySelectorAll("[id*=\"MTG_CLASS_NBR$span\"]")).map(sp=>{
+    const n=(sp.id.match(/\$span\$(\d+)/)||[])[1]; if(!n) return null;
+    const img=div.querySelector(`[id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$${n}"]`)?.querySelector("img");
+    return mkSec(sp.textContent?.trim()||"",
+      div.querySelector(`[id="MTG_DAYTIME$${n}"]`)?.textContent||"",
+      div.querySelector(`[id="MTG_ROOM$${n}"]`)?.textContent||"",
+      div.querySelector(`[id="MTG_INSTR$${n}"]`)?.textContent||"",
+      img?.getAttribute("alt")||"");
+  }).filter(s=>s&&(s.classNbr||s.slots.length>0));
+}
+
+export function parsePeopleSoft(input) {
+  const t=input.trim();
+  if(t.startsWith("<")||t.includes("MTG_CLASS_NBR")||t.includes("<tr")||t.includes("<td")) {
+    const bulk=parseBulkHTML(t);
+    if(bulk.length>1) return {multiple:true,sections:bulk};
+    return {multiple:false,...parseFromHTML(t)};
+  }
+  return {multiple:false,...parseFromText(t)};
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Helpers de presentación
+// ─────────────────────────────────────────────────────────────────────────────
+export const ANON = "A Anunciar";
+export const profLabel = p => (!p||p===ANON) ? null : p;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Exportar calendario como imagen (Paquete G)
+// ─────────────────────────────────────────────────────────────────────────────
+// El nodo recibido es el contenedor que envuelve a <Calendar/>; adentro,
+// Calendar.jsx marca su propio div scrolleable con la clase "ah-cal-capture".
+// Para capturar el calendario COMPLETO (todas las horas, no solo lo visible
+// en los 420px de scroll) quitamos temporalmente el límite de alto y el
+// overflow antes de llamar a html2canvas, y los restauramos después aunque
+// algo falle. Esto solo aplica al documento HTML final (abierto localmente);
+// en el preview de artifacts de Claude.ai las descargas de blob están
+// bloqueadas por el sandbox del iframe — eso es esperado, no es un bug.
+export async function exportElementAsImage(containerNode, filename = "armahorario.png") {
+  if (!containerNode) return false;
+  const target = containerNode.querySelector(".ah-cal-capture") || containerNode;
+  const prevMaxHeight = target.style.maxHeight;
+  const prevOverflowY = target.style.overflowY;
+  const prevOverflowX = target.style.overflowX;
+  target.style.maxHeight = "none";
+  target.style.overflowY = "visible";
+  target.style.overflowX = "visible";
+  // En pantallas angostas el calendario se desplaza de lado: se ensancha el
+  // contenedor mientras se captura para que la imagen salga completa.
+  const prevWidth = containerNode.style.width;
+  const extra = (target.firstElementChild?.offsetWidth || 0) - target.clientWidth;
+  if (extra > 0) containerNode.style.width = `${containerNode.offsetWidth + extra}px`;
+  try {
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg-app").trim() || "#070c14";
+    const canvas = await html2canvas(containerNode, { backgroundColor: bg, scale: 2, useCORS: true });
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    if (!blob) return false;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    containerNode.style.width = prevWidth;
+    target.style.maxHeight = prevMaxHeight;
+    target.style.overflowY = prevOverflowY;
+    target.style.overflowX = prevOverflowX;
+  }
+}
+// ─────────────────────────────────────────────────────────────────────────────
+// Formato: cada materia empieza con una línea "### Nombre de la materia"
+// seguida del HTML/texto pegado de PeopleSoft para esa materia (una o más
+// secciones, igual que se pegaría al importar una sola). Reutiliza el mismo
+// parser que la importación individual, así que el formato del HTML interno
+// no cambia — sólo se le agregan los separadores "###" entre materias.
+export function parseLibraryFile(text) {
+  const lines = text.split(/\r\n|\r|\n/);
+  const blocks = [];
+  let current = null;
+  for (const line of lines) {
+    const m = line.match(/^\s*###\s*(.+?)\s*$/);
+    if (m) {
+      if (current) blocks.push(current);
+      current = { name:m[1].trim(), raw:[] };
+    } else if (current) {
+      current.raw.push(line);
+    }
+  }
+  if (current) blocks.push(current);
+  return blocks
+    .filter(b => b.name)
+    .map(b => {
+      const html = b.raw.join("\n").trim();
+      const bulk = parseBulkHTML(html);
+      const sections = bulk.length > 0 ? bulk
+        : (() => { const s = parseFromHTML(html); return (s.classNbr || s.slots.length) ? [s] : []; })();
+      return { name:b.name, sections };
+    });
+}
+// ─────────────────────────────────────────────────────────────────────────────
+// Exportar biblioteca como archivo .txt (Paquete D)
+// ─────────────────────────────────────────────────────────────────────────────
+// Cierra el ciclo round-trip: importar biblioteca → trabajar → exportar.
+// El HTML generado sigue exactamente el formato que parseLibraryFile +
+// parseBulkHTML esperan, por lo que la re-importación es sin pérdida.
+// Solo se incluyen materias con al menos una sección.
+const _DAY_TO_PS = { L:"LU", M:"MA", X:"MI", J:"JU", V:"VI", S:"SA" };
+
+function _toAmPm(t) {
+  const [h, m] = t.split(":").map(Number);
+  return `${h===0?12:h>12?h-12:h}:${String(m).padStart(2,"0")}${h>=12?"PM":"AM"}`;
+}
+
+function _slotsToDatetime(slots) {
+  // Agrupa franjas con igual start/end → "LU MI 7:00AM - 9:00AM"
+  const byTime = {};
+  for (const sl of slots) {
+    const k = `${sl.start}|${sl.end}`;
+    (byTime[k] || (byTime[k] = [])).push(sl.day);
+  }
+  return Object.entries(byTime)
+    .map(([k, days]) => {
+      const [s, e] = k.split("|");
+      return `${days.map(d => _DAY_TO_PS[d] || d).join(" ")} ${_toAmPm(s)} - ${_toAmPm(e)}`;
+    })
+    .join("\n");
+}
+
+export function exportLibraryTxt(subs) {
+  const parts = [];
+  for (const sub of subs) {
+    if (!sub.sections.length) continue;   // omitir materias sin secciones
+    parts.push(`### ${sub.name}`);
+    sub.sections.forEach((sec, i) => {
+      parts.push(
+        `<span id="MTG_CLASS_NBR$span$${i}">${sec.classNbr || ""}</span>`,
+        `<div id="MTG_DAYTIME$${i}">${_slotsToDatetime(sec.slots)}</div>`,
+        `<div id="MTG_ROOM$${i}">${sec.classroom || ""}</div>`,
+        `<div id="MTG_INSTR$${i}">${sec.professor || ""}</div>`,
+        `<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$${i}"><img alt="${/cerr/i.test(sec.status)?"Cerrada":"Abierta"}"/></div>`
+      );
+    });
+    parts.push(""); // línea en blanco entre materias
+  }
+  return parts.join("\n");
+}

@@ -1,0 +1,79 @@
+// Compila src/ en un solo archivo: dist/ArmaHorario.html
+//   node build.mjs           compila una vez
+//   node build.mjs --watch   recompila cada vez que se guarda un archivo
+import * as esbuild from "esbuild";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+
+const watch = process.argv.includes("--watch");
+
+// Fuente Outfit (licencia SIL OFL 1.1) incrustada para que funcione sin internet
+const outfit = await readFile(
+  new URL("./node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2", import.meta.url),
+  "base64"
+);
+
+const plantilla = (js) => `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ArmaHorario</title>
+<style>@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,${outfit}) format("woff2")}
+html{background:#070c14}html[data-theme="light"]{background:#f7f8fa}body{margin:0;padding:0}</style>
+<script>
+// Aplica el tema antes del primer pintado para evitar el destello
+(function () {
+  var t;
+  try { t = JSON.parse(localStorage.getItem("armahorario-theme")); } catch (e) {}
+  if (t !== "light" && t !== "dark") t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", t);
+})();
+</script>
+</head>
+<body>
+<div id="root"></div>
+<script>${js}</script>
+</body>
+</html>
+`;
+
+const generarHtml = {
+  name: "generar-html",
+  setup(build) {
+    build.onEnd(async (result) => {
+      const hora = new Date().toLocaleTimeString("es-CO");
+      if (result.errors.length) {
+        console.log(`[${hora}] Error de compilación. Se conserva el HTML anterior.`);
+        return;
+      }
+      // Evita que una cadena del código cierre la etiqueta <script> antes de tiempo
+      const js = result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
+      const html = plantilla(js);
+      await mkdir("dist", { recursive: true });
+      await writeFile("dist/ArmaHorario.html", html, "utf8");
+      const kb = (Buffer.byteLength(html) / 1024).toFixed(0);
+      console.log(`[${hora}] Listo: dist/ArmaHorario.html (${kb} KB)`);
+    });
+  },
+};
+
+const opciones = {
+  entryPoints: ["src/index.jsx"],
+  bundle: true,
+  minify: true,
+  jsx: "automatic",
+  format: "iife",
+  charset: "utf8",
+  define: { "process.env.NODE_ENV": '"production"' },
+  write: false,
+  logLevel: "warning",
+  plugins: [generarHtml],
+};
+
+if (watch) {
+  const ctx = await esbuild.context(opciones);
+  await ctx.watch();
+  console.log("Observando cambios en src/. Pulse Ctrl+C para detener.");
+} else {
+  await esbuild.build(opciones);
+}

@@ -1,0 +1,81 @@
+# ArmaHorario
+
+Combinador de horarios para estudiantes universitarios. Genera y compara combinaciones de clases sin choques a partir de las secciones de PeopleSoft. El resultado es un único archivo HTML que se abre en el navegador.
+
+## Funciones principales
+
+- Materias **Fijas** y **Posibles** (electivas).
+- Generación de combinaciones sin choques, con ordenamiento por preferencias.
+- Anclar, excluir secciones y desactivar materias.
+- Favoritos, horario manual y comparación de tiempo libre con un compañero.
+- Exportación del calendario como imagen.
+- Respaldo del proyecto en JSON y biblioteca de materias en `.txt`.
+- Tema claro y oscuro.
+- Vista adaptada a celulares.
+- Funciona sin internet, con la fuente Outfit incluida (licencia SIL OFL 1.1).
+
+## Requisitos (Windows)
+
+```powershell
+winget install --id Git.Git -e
+winget install --id OpenJS.NodeJS.LTS -e
+```
+
+## Instalación
+
+```powershell
+git clone https://github.com/<usuario>/armahorario.git
+cd armahorario
+npm ci
+npm run build
+start dist\ArmaHorario.html
+```
+
+Si PowerShell bloquea `npm`: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+## Desarrollo
+
+| Comando | Acción |
+|---|---|
+| `npm run build` | Genera `dist/ArmaHorario.html` una vez |
+| `npm run watch` | Recompila al guardar (refrescar con F5, detener con Ctrl+C) |
+
+```powershell
+git add .
+git commit -m "Describa el cambio"
+git push
+```
+
+## Uso de la aplicación
+
+1. En **Materias**, agregue una materia y pegue las secciones copiadas desde el inspector del navegador en PeopleSoft (HTML o texto).
+2. Marque cada materia como Fija o Posible.
+3. En **Horarios**, revise las combinaciones. Las flechas izquierda y derecha cambian de combinación.
+4. Guarde un respaldo con 💾 y restáurelo con 📂.
+
+Los datos se guardan en el `localStorage` del navegador. Exporte un respaldo antes de cambiar de equipo o navegador.
+
+### Formato de biblioteca (`.txt`)
+
+Cada materia empieza con una línea `### Nombre de la materia`, seguida del contenido copiado de PeopleSoft.
+
+## Estructura
+
+```text
+build.mjs              Compila y genera el HTML
+src/
+  index.jsx            Punto de entrada
+  ArmaHorario.jsx      Componente principal, estado y temas
+  theme.js             Colores de los temas y tema inicial
+  mobile.js            Ajustes para celular
+  utils.js             Constantes, analizadores, combinaciones y puntajes
+  MateriasTab.jsx      Pestaña de materias
+  HorariosTab.jsx      Pestaña de combinaciones
+  ManualTab.jsx        Pestaña de horario manual
+  SubjectCard.jsx      Tarjeta de materia
+  Calendar.jsx         Calendario semanal
+  StatusBadge.jsx      Estado de la sección
+  ExportModal.jsx      Exportación de horario
+  ProjectModal.jsx     Respaldo del proyecto
+  hooks/               Lógica de estado
+```

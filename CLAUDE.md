@@ -1,0 +1,42 @@
+# ArmaHorario
+
+Aplicación React 18 que compila con esbuild a un solo `dist/ArmaHorario.html`. Se usa abriendo el archivo local, sin servidor.
+
+## Forma de trabajo
+
+- Responder en español. El usuario trabaja en Windows: dar comandos de PowerShell.
+- No hacer `push` sin autorización.
+- Entregar los archivos modificados, solo esos.
+- Leer únicamente los archivos necesarios. Buscar antes de abrir `utils.js`, `ArmaHorario.jsx`, `HorariosTab.jsx` y `SubjectCard.jsx`, que son grandes.
+- Ediciones puntuales en lugar de reescrituras.
+- No leer `dist/`, `node_modules/` ni `package-lock.json`.
+
+## Comandos
+
+- `npm ci` instala las versiones fijadas.
+- `npm run build` debe terminar sin errores antes de entregar.
+- `npm run watch` recompila al guardar.
+
+No hay pruebas automáticas ni linter.
+
+## Mapa
+
+- `src/utils.js`: constantes, `LS_KEYS`, analizadores de PeopleSoft y biblioteca, combinaciones, puntajes, exportación de imagen.
+- `src/ArmaHorario.jsx`: componente `App`, estado principal y manejadores.
+- `src/theme.js`: variables CSS de los temas y tema inicial.
+- `src/mobile.js`: ajustes exclusivos de celular, aplicados con clases `ah-*`.
+- `src/hooks/`: `useFriendSlots`, `useComboEngine`, `useManualSchedule`, `useProjectIO`.
+- Los componentes de interfaz están en `src/*.jsx`.
+
+## Invariantes
+
+- Identificar secciones con `secKey()` (`classNbr` y, si falta, `id`). Lo persistente (anclas, selección manual, favoritos, `comboKey`) debe sobrevivir a una reimportación; `uid()` no es estable.
+- El JSON de proyecto es `v: 1`, `type: "armahorario-project"`. Solo se agregan campos; no cambiar la versión.
+- Orden fijo de hooks: `useFriendSlots`, `useComboEngine`, `useManualSchedule`, `useProjectIO`.
+- `showOnlyFavs` no se persiste.
+- `viewCombosLenRef` vive en `App` para evitar valores obsoletos en la navegación por teclado.
+- Los colores de `PAL` se concatenan con transparencia (`${sub.color}22`); no reemplazarlos por `var()`.
+- Claves de `localStorage` solo mediante `LS_KEYS`.
+- El generador se limita a `DEFAULT_MAX_COMBOS` y avisa cuando recorta.
+- El HTML importado se analiza con `DOMParser`; no asignarlo a `innerHTML`.
+- Estilos en línea; los colores de tema usan variables CSS en claro y oscuro.

@@ -1,0 +1,553 @@
+import { useState, useMemo, useEffect, useRef } from "react";
+import {
+  PAL, EMPTY_SF, uid, mergeSections, mergeImport,
+  secKey, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
+  exportLibraryTxt, downloadTextFile,
+  LS_KEYS, loadLS, saveLS,
+} from "./utils.js";
+import { THEME_CSS, initialTheme } from "./theme.js";
+import { MOBILE_CSS } from "./mobile.js";
+import { useComboEngine }    from "./hooks/useComboEngine.js";
+import { useManualSchedule } from "./hooks/useManualSchedule.js";
+import { useFriendSlots }    from "./hooks/useFriendSlots.js";
+import { useProjectIO }      from "./hooks/useProjectIO.js";
+import ExportModal  from "./ExportModal.jsx";
+import ProjectModal from "./ProjectModal.jsx";
+import MateriasTab  from "./MateriasTab.jsx";
+import HorariosTab  from "./HorariosTab.jsx";
+import ManualTab    from "./ManualTab.jsx";
+
+const DEFAULT_PREFS = {
+  minStart: "06:00", maxEnd: "22:00", sort: "compact",
+  lunchEnabled: false, lunchFrom: "12:00", lunchTo: "13:00",
+  customSortKeys: [{ key: "span", dir: "asc" }, { key: "totalDays", dir: "asc" }, { key: "avgStartMin", dir: "asc" }],
+};
+
+export default function App() {
+  // ── Estado principal ───────────────────────────────────────────────────────
+  const [subs, setSubs]           = useState(() => loadLS(LS_KEYS.subs, []));
+  const [prefs, setPrefs]         = useState(() => ({ ...DEFAULT_PREFS, ...loadLS(LS_KEYS.prefs, {}) }));
+  const [tab, setTab]             = useState("m");
+  const [theme, setTheme]         = useState(initialTheme);
+  const [skipClosed, setSkipClosed] = useState(() => loadLS(LS_KEYS.skipClosed, true));
+  const [lockedSecs, setLockedSecs]   = useState(() => loadLS(LS_KEYS.locked, {}));
+  const [excludedSecs, setExcludedSecs] = useState(() => loadLS(LS_KEYS.excluded, {}));
+  const [disabledSubs, setDisabledSubs] = useState(() => new Set(loadLS(LS_KEYS.disabled, [])));
+
+  // Estado formulario de sección
+  const [exp, setExp]           = useState(null);
+  const [newName, setNewName]   = useState("");
+  const [editSubId, setEditSubId]     = useState(null);
+  const [editSubName, setEditSubName] = useState("");
+  const [addSecId, setAddSecId]   = useState(null);
+  const [editSecId, setEditSecId] = useState(null);
+  const [sf, setSf]               = useState(EMPTY_SF);
+  const [showImp, setShowImp]     = useState(false);
+  const [impText, setImpText]     = useState("");
+  const [impMsg, setImpMsg]       = useState({ text: "", ok: false });
+  const [bulkSecs, setBulkSecs]   = useState(null);
+  const [reImpSubId, setReImpSubId] = useState(null);
+  const [reImpText, setReImpText]   = useState("");
+  const [reImpMsg, setReImpMsg]     = useState({ text: "", ok: false });
+  const [reImpSecs, setReImpSecs]   = useState(null);
+  const [txtImport, setTxtImport]   = useState(null);
+  const [libraryImport, setLibraryImport] = useState(null);
+  const [libraryMsg, setLibraryMsg]       = useState({ text: "", ok: false });
+  const [exportModal, setExportModal]   = useState(null);
+  const [copiedExport, setCopiedExport] = useState(false);
+
+  // ── Refs ───────────────────────────────────────────────────────────────────
+  const reImpTimerRef    = useRef(null);
+  const copyTimerRef     = useRef(null);
+  const viewCombosLenRef = useRef(0);
+
+  useEffect(() => () => {
+    if (reImpTimerRef.current) clearTimeout(reImpTimerRef.current);
+    if (copyTimerRef.current)  clearTimeout(copyTimerRef.current);
+  }, []);
+
+  // ── Custom hooks ───────────────────────────────────────────────────────────
+  // Orden: useFriendSlots → useComboEngine → useManualSchedule → useProjectIO
+  const friendHook = useFriendSlots({ setPrefs });
+  const { friendSlots } = friendHook;
+
+  const comboHook = useComboEngine({
+    subs, prefs, friendSlots, lockedSecs, skipClosed, excludedSecs, disabledSubs,
+  });
+
+  const manualHook = useManualSchedule({ subs });
+
+  const projectHook = useProjectIO({
+    subs, prefs, skipClosed, lockedSecs, excludedSecs,
+    favorites: comboHook.favorites,
+    manualSel: manualHook.manualSel,
+    disabledSubs,
+    onRestoreProject: data => {
+      setSubs(data.subs || []);
+      setPrefs({ ...DEFAULT_PREFS, ...(data.prefs || {}) });
+      setSkipClosed(data.skipClosed ?? true);
+      setLockedSecs(data.lockedSecs || {});
+      setExcludedSecs(data.excludedSecs || {});
+      comboHook.setFavorites(new Set(data.favorites || []));
+      manualHook.setManualSel(data.manualSel || {});
+      setDisabledSubs(new Set(data.disabledSubs || []));
+    },
+  });
+
+  // ── Derivados ──────────────────────────────────────────────────────────────
+  const displaySubs = useMemo(() =>
+    [...subs].sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" })),
+    [subs]);
+
+  // Ref para navegación con teclado sin closure stale
+  viewCombosLenRef.current = comboHook.viewCombos.length;
+
+  // ── Persistencia LS ────────────────────────────────────────────────────────
+  useEffect(() => saveLS(LS_KEYS.subs, subs), [subs]);
+  useEffect(() => saveLS(LS_KEYS.prefs, prefs), [prefs]);
+  useEffect(() => saveLS(LS_KEYS.skipClosed, skipClosed), [skipClosed]);
+  useEffect(() => saveLS(LS_KEYS.locked, lockedSecs), [lockedSecs]);
+  useEffect(() => saveLS(LS_KEYS.excluded, excludedSecs), [excludedSecs]);
+  useEffect(() => saveLS(LS_KEYS.disabled, Array.from(disabledSubs)), [disabledSubs]);
+  useEffect(() => {
+    saveLS(LS_KEYS.theme, theme);
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+
+  // Limpiar anclajes huérfanos al cambiar subs
+  useEffect(() => {
+    setLockedSecs(prev => {
+      const subMap = Object.fromEntries(subs.map(s => [s.id, s]));
+      let dirty = false; const next = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (!v) continue;
+        const sub = subMap[k];
+        if (!sub || !sub.sections.some(s => secKey(s) === v)) { dirty = true; continue; }
+        next[k] = v;
+      }
+      return dirty ? next : prev;
+    });
+  }, [subs]);
+
+  // Limpiar exclusiones huérfanas al cambiar subs
+  useEffect(() => {
+    setExcludedSecs(prev => {
+      const subMap = Object.fromEntries(subs.map(s => [s.id, s]));
+      let dirty = false; const next = {};
+      for (const [k, v] of Object.entries(prev)) {
+        const sub = subMap[k];
+        if (!sub) { dirty = true; continue; }
+        const filtered = (v || []).filter(id => sub.sections.some(s => secKey(s) === id));
+        if (filtered.length !== (v || []).length) dirty = true;
+        if (filtered.length) next[k] = filtered;
+      }
+      return dirty ? next : prev;
+    });
+  }, [subs]);
+
+  // Navegación por teclado en pestaña Horarios
+  useEffect(() => {
+    const handler = e => {
+      if (tab !== "h") return;
+      const tg = e.target.tagName;
+      if (tg === "INPUT" || tg === "TEXTAREA" || tg === "SELECT") return;
+      if (e.key === "ArrowLeft")  { e.preventDefault(); comboHook.setIdx(p => Math.max(0, p - 1)); }
+      if (e.key === "ArrowRight") { e.preventDefault(); comboHook.setIdx(p => Math.min(viewCombosLenRef.current - 1, p + 1)); }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [tab]); // setIdx estable; viewCombosLenRef es ref → sin deps adicionales
+
+  // ── Handlers: materias ─────────────────────────────────────────────────────
+  const handleAddSub = () => {
+    if (!newName.trim()) return;
+    setSubs(p => [...p, { id: uid(), name: newName.trim(), color: PAL[p.length % PAL.length], sections: [], role: "core", credits: 0 }]);
+    setNewName("");
+  };
+  const toggleRole      = (subId, e) => { e.stopPropagation(); setSubs(p => p.map(s => s.id === subId ? { ...s, role: s.role === "elective" ? "core" : "elective" } : s)); };
+  const startEditSub    = sub => { setEditSubId(sub.id); setEditSubName(sub.name); };
+  const saveSubName     = () => { if (editSubName.trim()) setSubs(p => p.map(s => s.id === editSubId ? { ...s, name: editSubName.trim() } : s)); setEditSubId(null); setEditSubName(""); };
+  const handleExpand    = subId => { if (exp !== subId) { closeSecForm(); closeReImp(); } setExp(p => p === subId ? null : subId); };
+  const handleDeleteSub    = subId => setSubs(p => p.filter(s => s.id !== subId));
+  const handleDeleteSec    = (subId, secId) => setSubs(p => p.map(s => s.id === subId ? { ...s, sections: s.sections.filter(sc => sc.id !== secId) } : s));
+  // Alterna manualmente el estado de una sección (ABIERTA <-> CERRADA), útil para
+  // actualizar sin tener que re-importar el HTML de PeopleSoft cada vez que cambia.
+  const toggleSecStatus    = (subId, secId) => setSubs(p => p.map(s => s.id === subId ? { ...s, sections: s.sections.map(sc => sc.id === secId ? { ...sc, status: /cerr/i.test(sc.status) ? "Abierta" : "Cerrada" } : sc) } : s));
+  const handleCreditChange = (subId, v) => setSubs(p => p.map(s => s.id === subId ? { ...s, credits: Math.max(0, parseInt(v) || 0) } : s));
+  const toggleDisableSub = subId => setDisabledSubs(prev => { const n = new Set(prev); n.has(subId) ? n.delete(subId) : n.add(subId); return n; });
+
+  // ── Handlers: formulario sección ───────────────────────────────────────────
+  const closeSecForm = () => { setAddSecId(null); setEditSecId(null); setSf(EMPTY_SF); setShowImp(false); setImpText(""); setImpMsg({ text: "", ok: false }); setBulkSecs(null); };
+  const openAddSec   = subId => { closeReImp(); closeSecForm(); setAddSecId(subId); setExp(subId); };
+  const openEditSec  = (subId, sec) => {
+    closeReImp(); closeSecForm(); setAddSecId(subId); setExp(subId); setEditSecId(sec.id);
+    setSf({ classNbr: sec.classNbr || "", professor: sec.professor || "", classroom: sec.classroom || "", slots: sec.slots.map(s => ({ ...s })), status: sec.status || "" });
+  };
+  const saveSec = subId => {
+    if (!sf.classNbr && !sf.professor && !sf.slots.length) return;
+    const target = subs.find(s => s.id === subId); if (!target) return;
+    const repetida = sf.classNbr && target.sections.find(sec => sec.classNbr === sf.classNbr && sec.id !== editSecId);
+    let sections;
+    if (editSecId) {
+      if (repetida) { window.alert(`Otra sección de esta materia ya tiene el Nº de clase ${sf.classNbr}.`); return; }
+      sections = target.sections.map(sec => sec.id === editSecId ? { id: sec.id, ...sf } : sec);
+    } else {
+      if (repetida && !window.confirm(`Ya existe la sección #${sf.classNbr}. ¿Actualizarla con estos datos?`)) return;
+      const r = mergeSections(target.sections, [sf]);
+      if (!r.added && !r.updated) { window.alert("Esa sección ya existe. No se hicieron cambios."); return; }
+      sections = r.sections;
+    }
+    setSubs(p => p.map(s => s.id === subId ? { ...s, sections } : s));
+    closeSecForm();
+  };
+  const addBulk = subId => {
+    if (!bulkSecs?.length) return;
+    const target = subs.find(s => s.id === subId); if (!target) return;
+    const r = mergeSections(target.sections, bulkSecs);
+    setSubs(p => p.map(s => s.id === subId ? { ...s, sections: r.sections } : s));
+    setImpMsg({ text: `✓ ${resumenImport(r)}.`, ok: true });
+    setBulkSecs(null); setShowImp(false); setImpText("");
+  };
+  const handleDetect = () => {
+    setImpMsg({ text: "", ok: false }); setBulkSecs(null);
+    if (!impText.trim()) { setImpMsg({ text: "Pega el HTML o texto primero.", ok: false }); return; }
+    try {
+      const r = parsePeopleSoft(impText);
+      if (r.multiple) {
+        const v = r.sections.filter(s => s.classNbr || s.slots.length > 0);
+        if (!v.length) { setImpMsg({ text: "No se detectaron secciones.", ok: false }); return; }
+        setBulkSecs(v);
+      } else {
+        if (!r.classNbr && !r.professor && !r.slots.length) { setImpMsg({ text: "No se detectaron datos.", ok: false }); return; }
+        setSf(f => ({ classNbr: r.classNbr || f.classNbr, professor: r.professor || f.professor, classroom: r.classroom || f.classroom, slots: r.slots.length > 0 ? r.slots : f.slots, status: r.status || f.status }));
+        if (!r.slots.length) setImpMsg({ text: "⚠️ Horario no detectado.", ok: false });
+        else { setShowImp(false); setImpText(""); setImpMsg({ text: `✓ Importado (${r.slots.length} franja${r.slots.length > 1 ? "s" : ""}).`, ok: true }); }
+      }
+    } catch { setImpMsg({ text: "Error al procesar.", ok: false }); }
+  };
+  const updateSlot          = (i, field, val) => setSf(x => { const s = [...x.slots]; s[i] = { ...s[i], [field]: val }; return { ...x, slots: s }; });
+  const handleSfFieldChange = (field, val) => setSf(f => ({ ...f, [field]: val }));
+  const handleAddSlot       = () => setSf(f => ({ ...f, slots: [...f.slots, { day: "L", start: "07:00", end: "09:00" }] }));
+  const handleRemoveSlot    = i => setSf(f => ({ ...f, slots: f.slots.filter((_, j) => j !== i) }));
+  const handleToggleShowImp = () => { setShowImp(p => !p); setImpMsg({ text: "", ok: false }); setBulkSecs(null); };
+  const handleImpTextChange = v => { setImpText(v); setImpMsg({ text: "", ok: false }); setBulkSecs(null); };
+  const handleCancelBulk    = () => { setBulkSecs(null); setImpMsg({ text: "", ok: false }); };
+
+  const resumenImport = r => `secciones nuevas: ${r.added}, actualizadas: ${r.updated}`;
+
+  // ── Handlers: re-importar ──────────────────────────────────────────────────
+  const closeReImp = () => {
+    if (reImpTimerRef.current) { clearTimeout(reImpTimerRef.current); reImpTimerRef.current = null; }
+    setReImpSubId(null); setReImpText(""); setReImpMsg({ text: "", ok: false }); setReImpSecs(null);
+  };
+  const openReImp  = subId => { closeSecForm(); setReImpSubId(subId); setExp(subId); };
+  const handleReImpDetect = () => {
+    setReImpMsg({ text: "", ok: false }); setReImpSecs(null);
+    if (!reImpText.trim()) { setReImpMsg({ text: "Pega el HTML primero.", ok: false }); return; }
+    try {
+      const r = parsePeopleSoft(reImpText);
+      const v = r.multiple ? r.sections.filter(s => s.classNbr || s.slots.length > 0) : (r.classNbr || r.slots.length > 0 ? [r] : []);
+      if (!v.length) { setReImpMsg({ text: "No se detectaron secciones.", ok: false }); return; }
+      setReImpSecs(v);
+    } catch { setReImpMsg({ text: "Error al procesar.", ok: false }); }
+  };
+  const doReImp = (subId, mode) => {
+    if (!reImpSecs?.length) return;
+    const target = subs.find(sub => sub.id === subId); if (!target) return;
+    const r = mode === "replace"
+      ? { sections: reImpSecs.map(sec => ({ id: uid(), ...sec })) }
+      : mergeSections(target.sections, reImpSecs);
+    setSubs(p => p.map(sub => sub.id === subId ? { ...sub, sections: r.sections } : sub));
+    setReImpMsg({ ok: true, text: mode === "replace"
+      ? `✓ ${reImpSecs.length} secciones reemplazadas.`
+      : `✓ ${resumenImport(r)}.` });
+    setReImpSecs(null); setReImpText("");
+    if (reImpTimerRef.current) clearTimeout(reImpTimerRef.current);
+    reImpTimerRef.current = setTimeout(() => { reImpTimerRef.current = null; closeReImp(); }, 2000);
+  };
+  const handleReImpTextChange = v => { setReImpText(v); setReImpMsg({ text: "", ok: false }); setReImpSecs(null); };
+
+  // ── Handlers: anclajes y exclusiones ──────────────────────────────────────
+  const toggleLock = (subId, secId) => {
+    setLockedSecs(prev => ({ ...prev, [subId]: prev[subId] === secId ? null : secId }));
+    setExcludedSecs(prev => {
+      const cur = prev[subId] || [];
+      if (!cur.includes(secId)) return prev;
+      return { ...prev, [subId]: cur.filter(k => k !== secId) };
+    });
+  };
+  const toggleExcludeSec = (subId, secId) => {
+    setExcludedSecs(prev => {
+      const cur = prev[subId] || [];
+      return { ...prev, [subId]: cur.includes(secId) ? cur.filter(k => k !== secId) : [...cur, secId] };
+    });
+    setLockedSecs(prev => prev[subId] === secId ? { ...prev, [subId]: null } : prev);
+  };
+  const removeExcludedSec = (subId, secId) => setExcludedSecs(prev => ({ ...prev, [subId]: (prev[subId] || []).filter(k => k !== secId) }));
+  const clearExcludedSecs = () => setExcludedSecs({});
+
+  // ── Handlers: importar .txt (uno o varios archivos a la vez) ──────────────
+  const handleTxtFile = e => {
+    const files = Array.from(e.target.files || []); if (!files.length) return;
+    Promise.all(files.map(file => new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = ev => resolve(ev.target.result || "");
+      reader.readAsText(file, "UTF-8");
+    }))).then(texts => {
+      const items = texts.map(text => {
+        const nl   = text.indexOf("\n");
+        const name = (nl === -1 ? text : text.substring(0, nl)).trim();
+        const html = nl === -1 ? "" : text.substring(nl + 1).trim();
+        if (!name) return null;
+        const sections  = parseBulkHTML(html);
+        const finalSecs = sections.length > 0 ? sections : (() => { const s = parseFromHTML(html); return (s.classNbr || s.slots.length) ? [s] : []; })();
+        return { name, sections: finalSecs, existingSub: subs.find(s => s.name.toLowerCase() === name.toLowerCase()) || null, selected: finalSecs.length > 0 };
+      }).filter(Boolean);
+      if (!items.length) { alert("Ningún archivo tenía nombre de materia en la primera línea."); return; }
+      setTxtImport({ items });
+    });
+    e.target.value = "";
+  };
+  const toggleTxtImportItem      = i => setTxtImport(p => ({ items: p.items.map((it, j) => j === i ? { ...it, selected: !it.selected } : it) }));
+  const toggleTxtImportSelectAll = () => setTxtImport(p => { const all = p.items.every(it => it.selected || !it.sections.length); return { items: p.items.map(it => it.sections.length ? { ...it, selected: !all } : it) }; });
+  const confirmTxtImport = () => {
+    if (!txtImport) return;
+    const toAdd = txtImport.items.filter(it => it.selected && it.sections.length > 0);
+    if (!toAdd.length) return;
+    const r = mergeImport(subs, toAdd);
+    setSubs(r.subs);
+    setLibraryMsg({ text: `✓ .txt importado: ${resumenImport(r)}.`, ok: true });
+    setTxtImport(null);
+  };
+
+  // ── Handlers: biblioteca ───────────────────────────────────────────────────
+  const handleLibraryFile = e => {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const blocks = parseLibraryFile(ev.target.result || "");
+      if (!blocks.length) { setLibraryMsg({ text: 'No se detectaron materias. Cada una debe empezar con "### Nombre".', ok: false }); setLibraryImport(null); return; }
+      setLibraryMsg({ text: "", ok: false });
+      setLibraryImport({ items: blocks.map(b => ({ ...b, existingSub: subs.find(s => s.name.toLowerCase() === b.name.toLowerCase()) || null, selected: b.sections.length > 0 })) });
+    };
+    reader.readAsText(file, "UTF-8");
+    e.target.value = "";
+  };
+  const toggleLibraryItem      = i => setLibraryImport(p => ({ items: p.items.map((it, j) => j === i ? { ...it, selected: !it.selected } : it) }));
+  const toggleLibrarySelectAll = () => setLibraryImport(p => { const all = p.items.every(it => it.selected || !it.sections.length); return { items: p.items.map(it => it.sections.length ? { ...it, selected: !all } : it) }; });
+  const cancelLibraryImport    = () => { setLibraryImport(null); setLibraryMsg({ text: "", ok: false }); };
+  const confirmLibraryImport   = () => {
+    if (!libraryImport) return;
+    const toAdd = libraryImport.items.filter(it => it.selected && it.sections.length > 0);
+    if (!toAdd.length) return;
+    const r = mergeImport(subs, toAdd);
+    setSubs(r.subs);
+    setLibraryMsg({ text: `✓ ${toAdd.length} materia${toAdd.length > 1 ? "s" : ""} importada${toAdd.length > 1 ? "s" : ""}: ${resumenImport(r)}.`, ok: true });
+    setLibraryImport(null);
+  };
+
+  // ── Handlers: exportar horario ─────────────────────────────────────────────
+  const slotsForExport = combo => combo.flatMap(sec => sec.slots.map(sl => ({
+    day: sl.day, start: sl.start, end: sl.end, subject: sec.sName,
+    professor: sec.professor || "", classroom: sec.classroom || "",
+    classNbr: sec.classNbr || "", credits: sec.credits || 0,
+  })));
+  const exportSchedule = () => {
+    if (!comboHook.viewCombos[comboHook.si]) return;
+    setExportModal(JSON.stringify({ v: 1, slots: slotsForExport(comboHook.viewCombos[comboHook.si]) }, null, 2));
+  };
+  const exportManualSchedule = () => {
+    if (!manualHook.manualCombo.length) return;
+    setExportModal(JSON.stringify({ v: 1, slots: slotsForExport(manualHook.manualCombo) }, null, 2));
+  };
+  const copyExport = async () => {
+    if (!exportModal) return;
+    try {
+      await navigator.clipboard.writeText(exportModal);
+      setCopiedExport(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => { copyTimerRef.current = null; setCopiedExport(false); }, 2500);
+    } catch {}
+  };
+  const closeExportModal = () => {
+    if (copyTimerRef.current) { clearTimeout(copyTimerRef.current); copyTimerRef.current = null; }
+    setExportModal(null); setCopiedExport(false);
+  };
+
+  // ── Handler: exportar biblioteca ──────────────────────────────────────────
+  const handleExportLibrary = () => {
+    if (!subs.some(s => s.sections.length > 0)) return;
+    const txt = exportLibraryTxt(subs);
+    downloadTextFile("armahorario-biblioteca.txt", txt);
+  };
+
+  // ── Handler: nuevo semestre ───────────────────────────────────────────────
+  // Descarga un respaldo completo y vacía todo lo que depende de las materias.
+  // Preferencias, tema y "omitir cerradas" se conservan.
+  const handleNewSemester = () => {
+    if (!subs.length) return;
+    if (!window.confirm(
+      `Se eliminarán las ${subs.length} materia(s) cargadas, junto con anclas, exclusiones, favoritos y horario manual.\n\n` +
+      "Antes de borrar se descargará un respaldo .json que puede restaurar con el botón 📂.\n\n¿Continuar?"
+    )) return;
+    projectHook.downloadBackup();
+    setSubs([]);
+    setLockedSecs({});
+    setExcludedSecs({});
+    setDisabledSubs(new Set());
+    comboHook.setFavorites(new Set());
+    comboHook.resetView();
+    manualHook.setManualSel({});
+    if (friendSlots) friendHook.removeFriend();
+    setExp(null); setNewName(""); setEditSubId(null); setEditSubName("");
+    closeSecForm(); closeReImp();
+    setTxtImport(null); cancelLibraryImport();
+  };
+
+  const INP = { background: "var(--bg-input)", border: "1px solid var(--border-strong)", borderRadius: "6px", padding: "7px 10px", color: "var(--text-primary)", fontSize: "12px", fontFamily: "inherit" };
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  return (
+    <div style={{ fontFamily: "'Outfit','DM Sans',system-ui,sans-serif", backgroundColor: "var(--bg-app)", minHeight: "100vh", color: "var(--text-primary)" }}>
+      <style>{`
+${THEME_CSS}
+*{box-sizing:border-box} input,select,textarea{outline:none}
+::-webkit-scrollbar{width:4px;height:4px} ::-webkit-scrollbar-track{background:var(--border-subtle)}
+::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:2px}
+button{transition:opacity .12s} button:hover:not(:disabled){opacity:.82}
+.sec-card{transition:border-color .12s,background .12s,transform .08s}
+.sec-card:hover{transform:translateY(-1px)}
+body{transition:background-color .2s}
+${MOBILE_CSS}`}</style>
+
+      {/* Cabecera */}
+      <div className="ah-header" style={{ borderBottom: "1px solid var(--border-subtle)", padding: "13px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: "17px", fontWeight: 900, letterSpacing: "-0.02em" }}>
+            <span style={{ color: "var(--amber)" }}>◈</span> ArmaHorario
+          </h1>
+          <p style={{ margin: "1px 0 0", fontSize: "10px", color: "var(--text-faint)" }}>Combinador de horarios</p>
+        </div>
+        <div className="ah-header-actions" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <div className="ah-tabs" style={{ display: "flex", background: "var(--bg-surface)", borderRadius: "7px", padding: "3px", gap: "2px" }}>
+            {[["m", "📚 Materias"], ["h", "📅 Horarios"], ["a", "✏️ Manual"]].map(([t, label]) => (
+              <button key={t} onClick={() => setTab(t)}
+                style={{ padding: "5px 12px", borderRadius: "5px", border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: "11px", fontWeight: 600, backgroundColor: tab === t ? "var(--border-default)" : "transparent", color: tab === t ? "var(--text-primary)" : "var(--text-tertiary)" }}>
+                {label}
+                {t === "h" && comboHook.combos.length > 0 && (
+                  <span style={{ marginLeft: "5px", background: "var(--amber)", color: "var(--on-accent)", borderRadius: "3px", padding: "0 4px", fontSize: "10px", fontWeight: 700 }}>{comboHook.combos.length}</span>
+                )}
+                {t === "a" && manualHook.manualCombo.length > 0 && (
+                  <span style={{ marginLeft: "5px", background: "var(--purple)", color: "var(--on-accent)", borderRadius: "3px", padding: "0 4px", fontSize: "10px", fontWeight: 700 }}>{manualHook.manualCombo.length}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          <button onClick={() => setTheme(t => t === "dark" ? "light" : "dark")} title={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            style={{ background: "var(--bg-surface)", border: "1px solid var(--border-default)", borderRadius: "7px", padding: "7px 9px", color: "var(--text-muted)", cursor: "pointer", fontSize: "14px", lineHeight: 1 }}>
+            {theme === "dark" ? "☀️" : "🌙"}
+          </button>
+          <button onClick={projectHook.openExport} title="Exportar todo tu proyecto (respaldo)"
+            style={{ background: "var(--bg-surface)", border: "1px solid var(--border-default)", borderRadius: "7px", padding: "7px 9px", color: "var(--text-muted)", cursor: "pointer", fontSize: "14px", lineHeight: 1 }}>💾</button>
+          <button onClick={projectHook.openImport} title="Importar un respaldo de proyecto"
+            style={{ background: "var(--bg-surface)", border: "1px solid var(--border-default)", borderRadius: "7px", padding: "7px 9px", color: "var(--text-muted)", cursor: "pointer", fontSize: "14px", lineHeight: 1 }}>📂</button>
+        </div>
+      </div>
+
+      {/* Contenido por pestaña */}
+      <div className="ah-main" style={{ padding: "14px 18px", maxWidth: "860px", margin: "0 auto" }}>
+        {tab === "m" && (
+          <MateriasTab
+            displaySubs={displaySubs} exSub={comboHook.exSub}
+            combosCount={comboHook.combos.length} showGoButton={comboHook.coreSubs.length > 0}
+            newName={newName} onNewNameChange={setNewName} onAddSub={handleAddSub}
+            onTxtFile={handleTxtFile} txtImport={txtImport}
+            onToggleTxtImportItem={toggleTxtImportItem} onToggleTxtImportSelectAll={toggleTxtImportSelectAll}
+            onConfirmTxtImport={confirmTxtImport} onCancelTxtImport={() => setTxtImport(null)}
+            onLibraryFile={handleLibraryFile} libraryImport={libraryImport} libraryMsg={libraryMsg}
+            onToggleLibraryItem={toggleLibraryItem} onToggleLibrarySelectAll={toggleLibrarySelectAll}
+            onConfirmLibraryImport={confirmLibraryImport} onCancelLibraryImport={cancelLibraryImport}
+            onExportLibrary={handleExportLibrary}
+            onNewSemester={handleNewSemester}
+            onGoToHorarios={() => setTab("h")}
+            disabledSubs={disabledSubs} onToggleDisableSub={toggleDisableSub}
+            exp={exp} lockedSecs={lockedSecs} skipClosed={skipClosed}
+            excludedSecs={excludedSecs} onToggleExclude={toggleExcludeSec}
+            editSubId={editSubId} editSubName={editSubName}
+            addSecId={addSecId} editSecId={editSecId}
+            sf={sf} showImp={showImp} impText={impText} impMsg={impMsg} bulkSecs={bulkSecs}
+            reImpSubId={reImpSubId} reImpText={reImpText} reImpMsg={reImpMsg} reImpSecs={reImpSecs}
+            onStartEditSub={startEditSub} onEditSubNameChange={setEditSubName}
+            onSaveSubName={saveSubName} onCancelEditSub={() => { setEditSubId(null); setEditSubName(""); }}
+            onExpandSub={handleExpand} onToggleRole={toggleRole}
+            onDeleteSub={handleDeleteSub} onCreditChange={handleCreditChange}
+            onToggleLock={toggleLock} onDeleteSec={handleDeleteSec} onOpenEditSec={openEditSec}
+            onToggleSecStatus={toggleSecStatus}
+            onOpenAddSec={openAddSec} onCloseSecForm={closeSecForm} onSaveSec={saveSec}
+            onToggleShowImp={handleToggleShowImp} onImpTextChange={handleImpTextChange}
+            onDetect={handleDetect} onAddBulk={addBulk} onCancelBulk={handleCancelBulk}
+            onUpdateSlot={updateSlot} onAddSlot={handleAddSlot} onRemoveSlot={handleRemoveSlot}
+            onSfFieldChange={handleSfFieldChange}
+            onOpenReImp={openReImp} onCloseReImp={closeReImp}
+            onReImpTextChange={handleReImpTextChange}
+            onReImpDetect={handleReImpDetect} onDoReImp={doReImp}
+            INP={INP}
+          />
+        )}
+        {tab === "h" && (
+          <HorariosTab
+            subs={subs} coreSubs={comboHook.coreSubs} exSub={comboHook.exSub} truncated={comboHook.truncated}
+            lockedSecs={lockedSecs} onRemoveLockedSec={toggleLock} onClearLockedSecs={() => setLockedSecs({})}
+            excludedSecs={excludedSecs} onRemoveExcludedSec={removeExcludedSec} onClearExcludedSecs={clearExcludedSecs}
+            prefs={prefs} setPrefs={setPrefs} skipClosed={skipClosed} setSkipClosed={setSkipClosed}
+            friendSlots={friendHook.friendSlots} onFriendImport={friendHook.importFriend}
+            friendPasteMode={friendHook.friendPasteMode} onToggleFriendPasteMode={friendHook.togglePasteMode}
+            friendPasteText={friendHook.friendPasteText} setFriendPasteText={friendHook.setFriendPasteText}
+            friendPasteMsg={friendHook.friendPasteMsg} setFriendPasteMsg={friendHook.setFriendPasteMsg}
+            onFriendPaste={friendHook.pasteFriend} onCancelFriendPaste={friendHook.cancelPaste}
+            onRemoveFriendSlots={friendHook.removeFriend}
+            combos={comboHook.combos} viewCombos={comboHook.viewCombos}
+            si={comboHook.si} idx={comboHook.idx} setIdx={comboHook.setIdx}
+            favorites={comboHook.favorites} isFav={comboHook.isFav} favCount={comboHook.favCount}
+            showOnlyFavs={comboHook.showOnlyFavs} onToggleShowOnlyFavs={comboHook.toggleShowOnlyFavs}
+            onToggleFav={comboHook.toggleFav}
+            electSubs={comboHook.electSubs} previewElect={comboHook.previewElect}
+            onTogglePreview={comboHook.togglePreview} fittingElectives={comboHook.fittingElectives}
+            totalCredits={comboHook.totalCredits} weeklyMinutes={comboHook.weeklyMinutes}
+            avgStart={comboHook.avgStart} freeDays={comboHook.freeDays} noClassroomCount={comboHook.noClassroomCount}
+            currentDays={comboHook.currentDays} currentSharedFree={comboHook.currentSharedFree}
+            onExportSchedule={exportSchedule} onGoToMaterias={() => setTab("m")}
+            INP={INP}
+          />
+        )}
+        {tab === "a" && (
+          <ManualTab
+            displaySubs={displaySubs}
+            manualSel={manualHook.manualSel} manualCombo={manualHook.manualCombo}
+            manualClashIds={manualHook.manualClashIds} manualTotalCredits={manualHook.manualTotalCredits}
+            onToggleManualSelect={manualHook.toggleManualSelect}
+            onDeselectSub={manualHook.deselectSub}
+            onClearManualSel={manualHook.clearManualSel}
+            wouldClashWith={manualHook.wouldClashWith}
+            onExportManual={exportManualSchedule}
+            onGoToMaterias={() => setTab("m")}
+          />
+        )}
+      </div>
+
+      {exportModal && (
+        <ExportModal json={exportModal} copied={copiedExport} onClose={closeExportModal} onCopy={copyExport} />
+      )}
+      {projectHook.projectModal && (
+        <ProjectModal
+          mode={projectHook.projectModal} json={projectHook.projectJSON} copied={projectHook.copiedProject}
+          onClose={projectHook.closeModal} onCopy={projectHook.copyJSON}
+          importText={projectHook.projectImportText} onImportTextChange={projectHook.setProjectImportText}
+          onFile={projectHook.handleFile} onDetect={projectHook.detectPaste}
+          importData={projectHook.projectImportData} importMsg={projectHook.projectImportMsg}
+          onConfirmImport={projectHook.confirmImport}
+        />
+      )}
+    </div>
+  );
+}
