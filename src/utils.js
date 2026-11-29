@@ -492,6 +492,9 @@ export async function exportElementAsImage(containerNode, filename = "armahorari
   target.style.maxHeight = "none";
   target.style.overflowY = "visible";
   target.style.overflowX = "visible";
+  // La imagen siempre sale a tamaño completo, aunque en celular se vea ajustada
+  const wasFit = target.classList.contains("ah-cal-fit");
+  target.classList.remove("ah-cal-fit");
   // En pantallas angostas el calendario se desplaza de lado: se ensancha el
   // contenedor mientras se captura para que la imagen salga completa.
   const prevWidth = containerNode.style.width;
@@ -512,6 +515,7 @@ export async function exportElementAsImage(containerNode, filename = "armahorari
     return false;
   } finally {
     containerNode.style.width = prevWidth;
+    if (wasFit) target.classList.add("ah-cal-fit");
     target.style.maxHeight = prevMaxHeight;
     target.style.overflowY = prevOverflowY;
     target.style.overflowX = prevOverflowX;

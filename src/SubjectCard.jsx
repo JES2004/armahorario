@@ -106,7 +106,7 @@ export default function SubjectCard({
           <span style={{ fontSize:"10px", color:"var(--text-faint)" }}>cr</span>
         </div>
 
-        <button onClick={onStartEditName} title="Renombrar"
+        <button className="ah-sub-edit" onClick={onStartEditName} title="Renombrar"
           style={{ background:"none", border:"none", color:"var(--text-tertiary)", cursor:"pointer",
             fontSize:"13px", padding:"0 1px", lineHeight:1 }}>✎</button>
         <button onClick={onDelete}

@@ -453,7 +453,7 @@ export default function HorariosTab({
                 </span>
               )}
             </div>
-            <div className="ah-toolbar" style={{ display:"flex", alignItems:"center", gap:"7px" }}>
+            <div className="ah-toolbar ah-combo-bar" style={{ display:"flex", alignItems:"center", gap:"7px" }}>
               <button onClick={onToggleFav}
                 title={isFav ? "Quitar de favoritas" : "Guardar como favorita"}
                 style={{ background:isFav ? "var(--amber-bg)" : "none",
@@ -475,19 +475,21 @@ export default function HorariosTab({
                   fontFamily:"inherit", fontSize:"11px", fontWeight:600, opacity:imgBusy ? 0.6 : 1 }}>
                 {imgBusy ? "⏳ Generando..." : "📷 Imagen"}
               </button>
-              <button onClick={() => setIdx(p => Math.max(0, p-1))} disabled={si === 0}
-                title="Anterior (←)"
-                style={{ background:"var(--bg-surface)", border:"1px solid var(--border-default)", borderRadius:"5px",
-                  padding:"5px 12px", color:si===0 ? "var(--border-default)" : "var(--text-muted)",
-                  cursor:si===0 ? "default" : "pointer", fontSize:"14px" }}>←</button>
-              <span style={{ fontSize:"11px", color:"var(--text-tertiary)", fontFamily:"monospace",
-                minWidth:"54px", textAlign:"center" }}>{si+1} / {viewCombos.length}</span>
-              <button onClick={() => setIdx(p => Math.min(viewCombos.length-1, p+1))}
-                disabled={si === viewCombos.length-1} title="Siguiente (→)"
-                style={{ background:"var(--bg-surface)", border:"1px solid var(--border-default)", borderRadius:"5px",
-                  padding:"5px 12px",
-                  color:si===viewCombos.length-1 ? "var(--border-default)" : "var(--text-muted)",
-                  cursor:si===viewCombos.length-1 ? "default" : "pointer", fontSize:"14px" }}>→</button>
+              <div className="ah-nav" style={{ display:"flex", alignItems:"center", gap:"7px" }}>
+                <button onClick={() => setIdx(p => Math.max(0, p-1))} disabled={si === 0}
+                  title="Anterior (←)"
+                  style={{ background:"var(--bg-surface)", border:"1px solid var(--border-default)", borderRadius:"5px",
+                    padding:"5px 12px", color:si===0 ? "var(--border-default)" : "var(--text-muted)",
+                    cursor:si===0 ? "default" : "pointer", fontSize:"14px" }}>←</button>
+                <span style={{ fontSize:"11px", color:"var(--text-tertiary)", fontFamily:"monospace",
+                  minWidth:"54px", textAlign:"center" }}>{si+1} / {viewCombos.length}</span>
+                <button onClick={() => setIdx(p => Math.min(viewCombos.length-1, p+1))}
+                  disabled={si === viewCombos.length-1} title="Siguiente (→)"
+                  style={{ background:"var(--bg-surface)", border:"1px solid var(--border-default)", borderRadius:"5px",
+                    padding:"5px 12px",
+                    color:si===viewCombos.length-1 ? "var(--border-default)" : "var(--text-muted)",
+                    cursor:si===viewCombos.length-1 ? "default" : "pointer", fontSize:"14px" }}>→</button>
+              </div>
             </div>
           </div>
 
