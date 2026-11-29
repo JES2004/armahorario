@@ -1,4 +1,4 @@
-// Compila src/ en un solo archivo: dist/ArmaHorario.html
+// Compila src/ en un solo archivo: dist/ArmaHorario.html (y su copia dist/index.html)
 //   node build.mjs           compila una vez
 //   node build.mjs --watch   recompila cada vez que se guarda un archivo
 import * as esbuild from "esbuild";
@@ -51,8 +51,9 @@ const generarHtml = {
       const html = plantilla(js);
       await mkdir("dist", { recursive: true });
       await writeFile("dist/ArmaHorario.html", html, "utf8");
+      await writeFile("dist/index.html", html, "utf8"); // página de inicio en GitHub Pages
       const kb = (Buffer.byteLength(html) / 1024).toFixed(0);
-      console.log(`[${hora}] Listo: dist/ArmaHorario.html (${kb} KB)`);
+      console.log(`[${hora}] Listo: dist/ArmaHorario.html y dist/index.html (${kb} KB)`);
     });
   },
 };

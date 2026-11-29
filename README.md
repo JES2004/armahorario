@@ -37,7 +37,7 @@ Si PowerShell bloquea `npm`: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigne
 
 | Comando | Acción |
 |---|---|
-| `npm run build` | Genera `dist/ArmaHorario.html` una vez |
+| `npm run build` | Genera `dist/ArmaHorario.html` y `dist/index.html` una vez |
 | `npm run watch` | Recompila al guardar (refrescar con F5, detener con Ctrl+C) |
 
 ```powershell
@@ -45,6 +45,14 @@ git add .
 git commit -m "Describa el cambio"
 git push
 ```
+
+## Publicación en GitHub Pages
+
+Cada `push` a `main` compila el proyecto y lo publica en <https://jes2004.github.io/armahorario/> mediante `.github/workflows/pages.yml`. También se puede ejecutar manualmente desde la pestaña **Actions**.
+
+Configuración única: en **Settings > Pages > Build and deployment > Source**, seleccione **GitHub Actions**.
+
+Los datos del sitio publicado y los del archivo local se guardan por separado. Para pasarlos de uno a otro, use un respaldo.
 
 ## Uso de la aplicación
 

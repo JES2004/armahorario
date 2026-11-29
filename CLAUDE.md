@@ -16,6 +16,7 @@ Aplicación React 18 que compila con esbuild a un solo `dist/ArmaHorario.html`. 
 - `npm ci` instala las versiones fijadas.
 - `npm run build` debe terminar sin errores antes de entregar.
 - `npm run watch` recompila al guardar.
+- La compilación también genera `dist/index.html`; `.github/workflows/pages.yml` publica `dist/` en GitHub Pages con cada `push` a `main`.
 
 No hay pruebas automáticas ni linter.
 
