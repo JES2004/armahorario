@@ -1,9 +1,17 @@
 // Ajustes que solo se aplican en celulares: pantalla táctil y angosta.
 // En computador no cambia nada, aunque la ventana sea pequeña.
 // Usan !important porque deben ganar a los estilos en línea.
+export const MOBILE_QUERY = "(pointer:coarse) and (max-width:950px)";
+
 export const MOBILE_CSS = `
-.ah-cal-zoom{display:none}
-@media (pointer:coarse) and (max-width:950px){
+.ah-cal-zoom,.ah-prefs-toggle{display:none}
+.ah-sheet{width:100%;max-width:520px;max-height:80vh;margin:auto auto 0;padding:0;border:1px solid var(--border-strong);border-bottom:none;border-radius:14px 14px 0 0;background:var(--bg-surface);color:var(--text-primary);overflow-y:auto}
+.ah-sheet::backdrop{background:rgba(0,0,0,0.55)}
+@media ${MOBILE_QUERY}{
+.ah-prefs-title{display:none}
+.ah-prefs-toggle{display:flex}
+.ah-prefs-closed{padding-top:4px !important;padding-bottom:4px !important}
+.ah-prefs-closed>:not(.ah-prefs-toggle){display:none !important}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 button,select,input:not([type="checkbox"]):not([type="file"]){min-height:36px}
 button{min-width:32px}

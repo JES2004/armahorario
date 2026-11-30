@@ -23,6 +23,8 @@ export default function HorariosTab({
 }) {
   const calRef = useRef(null);
   const [imgBusy, setImgBusy] = useState(false);
+  // Solo tiene efecto en celular: las preferencias empiezan plegadas
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const handleExportImage = async () => {
     if (imgBusy) return;
     setImgBusy(true);
@@ -165,9 +167,16 @@ export default function HorariosTab({
 
       {/* Panel de preferencias */}
       {coreSubs.length > 0 && (
-        <div style={{ background:"var(--bg-surface)", border:"1px solid var(--border-subtle)",
+        <div className={prefsOpen ? undefined : "ah-prefs-closed"} style={{ background:"var(--bg-surface)", border:"1px solid var(--border-subtle)",
           borderRadius:"10px", padding:"12px 14px", marginBottom:"13px" }}>
-          <div style={{ fontSize:"10px", fontWeight:700, color:"var(--text-faint)",
+          <button type="button" className="ah-prefs-toggle" aria-expanded={prefsOpen}
+            onClick={() => setPrefsOpen(o => !o)}
+            style={{ width:"100%", alignItems:"center", justifyContent:"space-between", background:"none", border:"none",
+              padding:0, cursor:"pointer", fontFamily:"inherit", fontSize:"11px", fontWeight:700,
+              color:"var(--text-tertiary)", letterSpacing:"0.12em" }}>
+            <span>PREFERENCIAS</span><span>{prefsOpen ? "▲" : "▼"}</span>
+          </button>
+          <div className="ah-prefs-title" style={{ fontSize:"10px", fontWeight:700, color:"var(--text-faint)",
             letterSpacing:"0.12em", marginBottom:"8px" }}>PREFERENCIAS</div>
 
           <div className="ah-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"9px", marginBottom:"9px" }}>

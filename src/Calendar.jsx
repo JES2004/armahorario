@@ -1,6 +1,21 @@
-import { useMemo, useState, memo } from "react";
+import { useEffect, useMemo, useState, memo } from "react";
 import { DAYS, DS, H0, H1, PH, toMin, ink } from "./utils.js";
 import { profLabel } from "./utils.js";
+import { MOBILE_QUERY } from "./mobile.js";
+import ClassSheet from "./ClassSheet.jsx";
+
+function useIsMobile() {
+  const [mobile, setMobile] = useState(() => !!window.matchMedia?.(MOBILE_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(MOBILE_QUERY);
+    if (!mq) return;
+    const update = () => setMobile(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+  return mobile;
+}
 
 export default memo(function Calendar({ combo, preview }) {
   // Memoizamos los arrays derivados para no recrearlos en cada render del padre
@@ -24,6 +39,9 @@ export default memo(function Calendar({ combo, preview }) {
   const CW = 128, TW = 38, rows = h1Real - h0Real;
   // En celular el calendario se ajusta al ancho; el botón permite ampliarlo
   const [zoom, setZoom] = useState(false);
+  // En celular, tocar un bloque abre el detalle de la clase
+  const mobile = useIsMobile();
+  const [detail, setDetail] = useState(null);
 
   return (
     <div>
@@ -74,7 +92,14 @@ export default memo(function Calendar({ combo, preview }) {
                   const ip  = sec.isPreview;
                   const prof = profLabel(sec.professor);
                   return (
-                    <div key={i} className="ah-cal-ev" style={{
+                    <div key={i} className="ah-cal-ev"
+                      {...(mobile && {
+                        role:"button", tabIndex:0, "aria-label":`Ver detalle de ${sec.sName}`,
+                        onClick:() => setDetail(sec),
+                        onKeyDown:e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetail(sec); } },
+                      })}
+                      style={{
+                      cursor: mobile ? "pointer" : undefined,
                       position:"absolute", top:`${top}px`, left:"2px", right:"2px",
                       height:`${h}px`, zIndex:2, borderRadius:"4px",
                       padding:"3px 5px", overflow:"hidden",
@@ -110,6 +135,7 @@ export default memo(function Calendar({ combo, preview }) {
         </div>
       </div>
     </div>
+    {detail && <ClassSheet sec={detail} onClose={() => setDetail(null)}/>}
     </div>
   );
 });
