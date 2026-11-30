@@ -89,6 +89,7 @@ export const LS_KEYS = {
   manual:     "armahorario-manual",
   theme:      "armahorario-theme",
   disabled:   "armahorario-disabled-subs",
+  helpSeen:   "armahorario-help-seen",
 };
 
 export function downloadTextFile(filename, text, type = "text/plain") {

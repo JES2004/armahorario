@@ -13,6 +13,7 @@ import { useFriendSlots }    from "./hooks/useFriendSlots.js";
 import { useProjectIO }      from "./hooks/useProjectIO.js";
 import ExportModal  from "./ExportModal.jsx";
 import ProjectModal from "./ProjectModal.jsx";
+import HelpModal    from "./HelpModal.jsx";
 import MateriasTab  from "./MateriasTab.jsx";
 import HorariosTab  from "./HorariosTab.jsx";
 import ManualTab    from "./ManualTab.jsx";
@@ -33,6 +34,9 @@ export default function App() {
   const [lockedSecs, setLockedSecs]   = useState(() => loadLS(LS_KEYS.locked, {}));
   const [excludedSecs, setExcludedSecs] = useState(() => loadLS(LS_KEYS.excluded, {}));
   const [disabledSubs, setDisabledSubs] = useState(() => new Set(loadLS(LS_KEYS.disabled, [])));
+  // La ayuda se abre sola en la primera visita, si aún no hay materias
+  const [showHelp, setShowHelp] = useState(() => !loadLS(LS_KEYS.helpSeen, false) && !loadLS(LS_KEYS.subs, []).length);
+  const closeHelp = () => { setShowHelp(false); saveLS(LS_KEYS.helpSeen, true); };
 
   // Estado formulario de sección
   const [exp, setExp]           = useState(null);
@@ -438,6 +442,8 @@ button{transition:opacity .12s} button:hover:not(:disabled){opacity:.82}
 .sec-card{transition:border-color .12s,background .12s,transform .08s}
 .sec-card:hover{transform:translateY(-1px)}
 body{transition:background-color .2s}
+.ah-help{width:calc(100% - 24px);max-width:520px;max-height:85vh;padding:0;overflow-y:auto;border:1px solid var(--border-strong);border-radius:12px;background:var(--bg-surface);color:var(--text-primary)}
+.ah-help::backdrop{background:rgba(0,0,0,0.7)}
 ${MOBILE_CSS}`}</style>
 
       {/* Cabecera */}
@@ -463,6 +469,10 @@ ${MOBILE_CSS}`}</style>
               </button>
             ))}
           </div>
+          <button onClick={() => setShowHelp(true)} title="Qué hace y cómo funciona" aria-label="Ayuda"
+            style={{ background: "var(--bg-surface)", border: "1px solid var(--border-default)", borderRadius: "7px", padding: "7px 9px", color: "var(--text-muted)", cursor: "pointer", fontSize: "14px", lineHeight: 1 }}>
+            ❓
+          </button>
           <button onClick={() => setTheme(t => t === "dark" ? "light" : "dark")} title={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
             style={{ background: "var(--bg-surface)", border: "1px solid var(--border-default)", borderRadius: "7px", padding: "7px 9px", color: "var(--text-muted)", cursor: "pointer", fontSize: "14px", lineHeight: 1 }}>
             {theme === "dark" ? "☀️" : "🌙"}
@@ -558,6 +568,7 @@ ${MOBILE_CSS}`}</style>
       {exportModal && (
         <ExportModal json={exportModal} copied={copiedExport} onClose={closeExportModal} onCopy={copyExport} />
       )}
+      {showHelp && <HelpModal onClose={closeHelp} />}
       {projectHook.projectModal && (
         <ProjectModal
           mode={projectHook.projectModal} json={projectHook.projectJSON} copied={projectHook.copiedProject}

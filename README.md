@@ -11,6 +11,7 @@ Combinador de horarios para estudiantes universitarios. Genera y compara combina
 - Exportación del calendario como imagen.
 - Respaldo del proyecto en JSON y biblioteca de materias en `.txt`.
 - Tema claro y oscuro.
+- Guía de uso integrada (botón ❓), visible en la primera visita.
 - Vista adaptada a celulares.
 - Catálogo común de materias (requiere internet).
 - Funciona sin internet, con la fuente Outfit incluida (licencia SIL OFL 1.1).
@@ -102,5 +103,6 @@ src/
   LibraryMenu.jsx      Menú de biblioteca
   ExportModal.jsx      Exportación de horario
   ProjectModal.jsx     Respaldo del proyecto
+  HelpModal.jsx        Guía de uso
   hooks/               Lógica de estado
 ```
