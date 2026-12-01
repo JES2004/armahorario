@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, memo } from "react";
+import { useEffect, useMemo, useRef, useState, memo } from "react";
 import { DAYS, DS, H0, H1, PH, toMin, ink } from "./utils.js";
 import { profLabel } from "./utils.js";
 import { MOBILE_QUERY } from "./mobile.js";
@@ -17,7 +17,11 @@ function useIsMobile() {
   return mobile;
 }
 
-export default memo(function Calendar({ combo, preview }) {
+// Deslizamiento horizontal: distancia mínima y margen para no competir con el
+// gesto "atrás" del sistema en los bordes de la pantalla (px).
+const SWIPE_MIN = 50, EDGE = 20;
+
+export default memo(function Calendar({ combo, preview, onSwipe, position, total }) {
   // Memoizamos los arrays derivados para no recrearlos en cada render del padre
   const prev = useMemo(() => preview ? [{ ...preview, isPreview: true }] : [], [preview]);
   const all  = useMemo(() => [...combo.map(s => ({ ...s, isPreview: false })), ...prev], [combo, prev]);
@@ -43,6 +47,28 @@ export default memo(function Calendar({ combo, preview }) {
   const mobile = useIsMobile();
   const [detail, setDetail] = useState(null);
 
+  // Deslizar cambia de combinación. Se desactiva al ampliar, porque ahí el
+  // arrastre horizontal desplaza el calendario.
+  const swipeOn = mobile && !zoom && !!onSwipe && total > 1;
+  const start = useRef(null);
+  const swipeHandlers = swipeOn ? {
+    onPointerDown: e => {
+      // Un segundo dedo (pellizco) o un toque en el borde anulan el gesto
+      const valid = e.pointerType === "touch" && e.isPrimary
+        && e.clientX > EDGE && e.clientX < window.innerWidth - EDGE
+        && (window.visualViewport?.scale ?? 1) < 1.05;
+      start.current = valid ? { id:e.pointerId, x:e.clientX, y:e.clientY } : null;
+    },
+    onPointerUp: e => {
+      const s = start.current;
+      start.current = null;
+      if (!s || s.id !== e.pointerId) return;
+      const dx = e.clientX - s.x, dy = e.clientY - s.y;
+      if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > 1.5 * Math.abs(dy)) onSwipe(dx < 0 ? 1 : -1);
+    },
+    onPointerCancel: () => { start.current = null; },
+  } : {};
+
   return (
     <div>
     <button type="button" className="ah-cal-zoom" data-html2canvas-ignore="true"
@@ -52,7 +78,15 @@ export default memo(function Calendar({ combo, preview }) {
         fontFamily:"inherit", fontSize:"11px", fontWeight:600 }}>
       {zoom ? "↔ Ver semana completa" : "🔍 Ampliar"}
     </button>
-    <div className={zoom ? "ah-cal-capture" : "ah-cal-capture ah-cal-fit"} style={{ overflowX:"auto", fontSize:"11px" }}>
+    {swipeOn && (
+      <span className="ah-cal-zoom" data-html2canvas-ignore="true" aria-live="polite"
+        style={{ float:"right", margin:"6px 8px", lineHeight:"36px", fontSize:"11px", color:"var(--text-tertiary)" }}>
+        ‹ Deslice · {position} / {total} ›
+      </span>
+    )}
+    <div {...swipeHandlers}
+      className={"ah-cal-capture" + (zoom ? "" : " ah-cal-fit") + (swipeOn ? " ah-cal-swipe" : "")}
+      style={{ clear:"both", overflowX:"auto", fontSize:"11px" }}>
       <div className="ah-cal-inner" style={{ width:`${TW + days.length * CW}px` }}>
 
         {/* Cabecera de días */}

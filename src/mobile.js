@@ -35,6 +35,7 @@ input:not([type="checkbox"]),select,textarea{font-size:16px !important}
 .ah-slot-row>input{min-width:0;width:100%;padding-left:6px !important;padding-right:6px !important}
 .ah-slot-row>input::-webkit-calendar-picker-indicator{display:none}
 .ah-cal-zoom{display:inline-block}
+.ah-cal-swipe{touch-action:pan-y pinch-zoom}
 .ah-cal-fit>.ah-cal-inner{width:100% !important}
 .ah-cal-fit .ah-cal-col{flex:1 1 0;width:auto !important;min-width:0}
 }

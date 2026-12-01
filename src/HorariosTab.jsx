@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { DS, findByKey, CRITERIA_OPTIONS, exportElementAsImage, ink } from "./utils.js";
 import { profLabel } from "./utils.js";
 import Calendar from "./Calendar.jsx";
@@ -25,6 +25,22 @@ export default function HorariosTab({
   const [imgBusy, setImgBusy] = useState(false);
   // Solo tiene efecto en celular: las preferencias empiezan plegadas
   const [prefsOpen, setPrefsOpen] = useState(false);
+  // Al deslizar, el contenido sobre el calendario cambia de alto: se compensa
+  // el desplazamiento para que el calendario no salte bajo el dedo.
+  const swipeTop = useRef(null);
+  const total = viewCombos.length;
+  const handleSwipe = useCallback(dir => {
+    const next = si + dir;
+    if (next < 0 || next >= total) return;
+    swipeTop.current = calRef.current.getBoundingClientRect().top;
+    setIdx(next);
+  }, [si, total, setIdx]);
+  useLayoutEffect(() => {
+    if (swipeTop.current === null) return;
+    const delta = calRef.current ? calRef.current.getBoundingClientRect().top - swipeTop.current : 0;
+    swipeTop.current = null;
+    if (delta) window.scrollBy({ top:delta, behavior:"instant" });
+  }, [si]);
   const handleExportImage = async () => {
     if (imgBusy) return;
     setImgBusy(true);
@@ -642,7 +658,8 @@ export default function HorariosTab({
           {/* Calendario */}
           <div ref={calRef} style={{ background:"var(--bg-app)", border:"1px solid var(--border-subtle)",
             borderRadius:"10px", overflow:"hidden" }}>
-            <Calendar combo={viewCombos[si]} preview={previewElect?.section ?? null}/>
+            <Calendar combo={viewCombos[si]} preview={previewElect?.section ?? null}
+              onSwipe={handleSwipe} position={si+1} total={viewCombos.length}/>
           </div>
         </>
       )}
