@@ -4,7 +4,13 @@
 export const MOBILE_QUERY = "(pointer:coarse) and (max-width:950px)";
 
 export const MOBILE_CSS = `
-.ah-cal-zoom,.ah-prefs-toggle{display:none}
+.ah-cal-zoom,.ah-prefs-toggle,.ah-bar,.ah-bar-space{display:none}
+.ah-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-surface);border-top:1px solid var(--border-strong)}
+.ah-bar>button{flex:1;min-height:48px;border:1px solid var(--border-strong);border-radius:8px;background:var(--border-default);color:var(--text-primary);font-family:inherit;font-size:20px;cursor:pointer;touch-action:manipulation}
+.ah-bar>button:disabled{opacity:.35;cursor:default}
+.ah-bar>span{min-width:76px;text-align:center;font-family:monospace;font-size:13px;color:var(--text-secondary)}
+.ah-bar>.ah-bar-fav{flex:0 0 64px;color:var(--text-tertiary)}
+.ah-bar>.ah-bar-fav[aria-pressed="true"]{background:var(--amber-bg);border-color:var(--amber-66);color:var(--amber)}
 .ah-sheet{width:100%;max-width:520px;max-height:80vh;margin:auto auto 0;padding:0;border:1px solid var(--border-strong);border-bottom:none;border-radius:14px 14px 0 0;background:var(--bg-surface);color:var(--text-primary);overflow-y:auto}
 .ah-sheet::backdrop{background:rgba(0,0,0,0.55)}
 @media ${MOBILE_QUERY}{
@@ -35,6 +41,11 @@ input:not([type="checkbox"]),select,textarea{font-size:16px !important}
 .ah-slot-row>input{min-width:0;width:100%;padding-left:6px !important;padding-right:6px !important}
 .ah-slot-row>input::-webkit-calendar-picker-indicator{display:none}
 .ah-cal-zoom{display:inline-block}
+.ah-bar{display:flex}
+.ah-bar-space{display:block;height:68px}
+.ah-nav,.ah-fav-top{display:none !important}
+/* Con el teclado abierto la barra estorbaría */
+.ah-main:has(input:focus,select:focus,textarea:focus) .ah-bar{display:none}
 .ah-cal-swipe{touch-action:pan-y pinch-zoom}
 .ah-cal-fit>.ah-cal-inner{width:100% !important}
 .ah-cal-fit .ah-cal-col{flex:1 1 0;width:auto !important;min-width:0}
@@ -42,8 +53,6 @@ input:not([type="checkbox"]),select,textarea{font-size:16px !important}
 @media (pointer:coarse) and (max-width:600px){
 .ah-tabs{order:1;flex:1 1 100%}
 .ah-combo-bar{width:100%}
-.ah-nav{flex:1 1 100%;justify-content:space-between}
-.ah-nav>button{flex:0 0 72px}
 .ah-cal-fit .ah-cal-day{letter-spacing:0.04em !important}
 .ah-cal-fit .ah-cal-ev{left:1px !important;right:1px !important;padding:2px !important}
 .ah-cal-fit .ah-cal-txt{font-size:9px !important;hyphens:auto}

@@ -75,7 +75,7 @@ Si el navegador renombró la descarga, ajuste el nombre. El archivo es público:
 
 1. En **Materias**, agregue una materia y pegue las secciones copiadas desde el inspector del navegador en PeopleSoft (HTML o texto).
 2. Marque cada materia como Fija o Posible.
-3. En **Horarios**, revise las combinaciones. En el celular, deslice el calendario para cambiar de combinación; en el computador, use las flechas izquierda y derecha.
+3. En **Horarios**, revise las combinaciones. En el celular, deslice el calendario o use la barra inferior para cambiar de combinación y marcar favoritas; en el computador, use las flechas izquierda y derecha.
 4. Guarde un respaldo con 💾 y restáurelo con 📂.
 
 Los datos se guardan en el `localStorage` del navegador. Exporte un respaldo antes de cambiar de equipo o navegador.

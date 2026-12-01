@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, memo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, memo } from "react";
 import { DAYS, DS, H0, H1, PH, toMin, ink } from "./utils.js";
 import { profLabel } from "./utils.js";
 import { MOBILE_QUERY } from "./mobile.js";
@@ -20,6 +20,8 @@ function useIsMobile() {
 // Deslizamiento horizontal: distancia mínima y margen para no competir con el
 // gesto "atrás" del sistema en los bordes de la pantalla (px).
 const SWIPE_MIN = 50, EDGE = 20;
+// Animación de entrada al cambiar de combinación: desplazamiento (px) y duración (ms)
+const ENTER_X = 24, ENTER_MS = 180;
 
 export default memo(function Calendar({ combo, preview, onSwipe, position, total }) {
   // Memoizamos los arrays derivados para no recrearlos en cada render del padre
@@ -46,6 +48,25 @@ export default memo(function Calendar({ combo, preview, onSwipe, position, total
   // En celular, tocar un bloque abre el detalle de la clase
   const mobile = useIsMobile();
   const [detail, setDetail] = useState(null);
+
+  // La combinación nueva entra desde la derecha al avanzar y desde la izquierda
+  // al retroceder. Se anima sin volver a montar el calendario.
+  const inner = useRef(null);
+  const lastPos = useRef(position);
+  useLayoutEffect(() => {
+    const from = lastPos.current;
+    lastPos.current = position;
+    const el = inner.current;
+    if (!el?.animate || from === undefined || from === position) return;
+    if (window.matchMedia?.("(prefers-reduced-motion:reduce)").matches) return;
+    // Solo se desplaza si no hace aparecer una barra de desplazamiento
+    const room = mobile ? !zoom : el.offsetWidth + ENTER_X <= el.parentElement.clientWidth;
+    const x = room ? (position > from ? ENTER_X : -ENTER_X) : 0;
+    const anim = el.animate(
+      [{ opacity:0.3, transform:`translateX(${x}px)` }, { opacity:1, transform:"translateX(0)" }],
+      { duration:ENTER_MS, easing:"ease-out" });
+    return () => anim.cancel();
+  }, [position]);
 
   // Deslizar cambia de combinación. Se desactiva al ampliar, porque ahí el
   // arrastre horizontal desplaza el calendario.
@@ -79,15 +100,15 @@ export default memo(function Calendar({ combo, preview, onSwipe, position, total
       {zoom ? "↔ Ver semana completa" : "🔍 Ampliar"}
     </button>
     {swipeOn && (
-      <span className="ah-cal-zoom" data-html2canvas-ignore="true" aria-live="polite"
+      <span className="ah-cal-zoom" data-html2canvas-ignore="true"
         style={{ float:"right", margin:"6px 8px", lineHeight:"36px", fontSize:"11px", color:"var(--text-tertiary)" }}>
-        ‹ Deslice · {position} / {total} ›
+        ‹ Deslice para cambiar ›
       </span>
     )}
     <div {...swipeHandlers}
       className={"ah-cal-capture" + (zoom ? "" : " ah-cal-fit") + (swipeOn ? " ah-cal-swipe" : "")}
       style={{ clear:"both", overflowX:"auto", fontSize:"11px" }}>
-      <div className="ah-cal-inner" style={{ width:`${TW + days.length * CW}px` }}>
+      <div ref={inner} className="ah-cal-inner" style={{ width:`${TW + days.length * CW}px` }}>
 
         {/* Cabecera de días */}
         <div style={{ display:"flex", marginLeft:`${TW}px`, borderBottom:"1px solid var(--bg-chip)",

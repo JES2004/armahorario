@@ -25,14 +25,16 @@ export default function HorariosTab({
   const [imgBusy, setImgBusy] = useState(false);
   // Solo tiene efecto en celular: las preferencias empiezan plegadas
   const [prefsOpen, setPrefsOpen] = useState(false);
-  // Al deslizar, el contenido sobre el calendario cambia de alto: se compensa
+  // Al deslizar o usar la barra inferior, el contenido sobre el calendario cambia de alto: se compensa
   // el desplazamiento para que el calendario no salte bajo el dedo.
   const swipeTop = useRef(null);
   const total = viewCombos.length;
   const handleSwipe = useCallback(dir => {
     const next = si + dir;
     if (next < 0 || next >= total) return;
-    swipeTop.current = calRef.current.getBoundingClientRect().top;
+    // Solo se fija la posición si el calendario ocupa la mitad superior o más
+    const top = calRef.current.getBoundingClientRect().top;
+    swipeTop.current = top < window.innerHeight / 2 ? top : null;
     setIdx(next);
   }, [si, total, setIdx]);
   useLayoutEffect(() => {
@@ -479,7 +481,7 @@ export default function HorariosTab({
               )}
             </div>
             <div className="ah-toolbar ah-combo-bar" style={{ display:"flex", alignItems:"center", gap:"7px" }}>
-              <button onClick={onToggleFav}
+              <button className="ah-fav-top" onClick={onToggleFav}
                 title={isFav ? "Quitar de favoritas" : "Guardar como favorita"}
                 style={{ background:isFav ? "var(--amber-bg)" : "none",
                   border:`1px solid ${isFav ? "var(--amber-66)" : "var(--border-strong)"}`,
@@ -660,6 +662,19 @@ export default function HorariosTab({
             borderRadius:"10px", overflow:"hidden" }}>
             <Calendar combo={viewCombos[si]} preview={previewElect?.section ?? null}
               onSwipe={handleSwipe} position={si+1} total={viewCombos.length}/>
+          </div>
+
+          {/* Barra inferior (celular): navegación y favorita siempre a la mano */}
+          <div className="ah-bar-space"/>
+          <div className="ah-bar" role="toolbar" aria-label="Combinaciones">
+            <button type="button" onClick={() => handleSwipe(-1)} disabled={si === 0} aria-label="Anterior">←</button>
+            <span aria-live="polite">{si+1} / {viewCombos.length}</span>
+            <button type="button" onClick={() => handleSwipe(1)} disabled={si === viewCombos.length-1}
+              aria-label="Siguiente">→</button>
+            <button type="button" className="ah-bar-fav" onClick={onToggleFav} aria-pressed={!!isFav}
+              aria-label={isFav ? "Quitar de favoritas" : "Guardar como favorita"}>
+              {isFav ? "★" : "☆"}
+            </button>
           </div>
         </>
       )}

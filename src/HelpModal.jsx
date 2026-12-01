@@ -19,7 +19,7 @@ const TOPICS = [
     "👁️ / 🚫 Excluir: saca una sección de las combinaciones automáticas.",
     "⊙ / ⊘ Pausar: deja una materia por fuera sin borrarla.",
     "☆ Favorito: guarda las combinaciones que le interesen.",
-    "Para cambiar de combinación, deslice el calendario en el celular o use las flechas ← y → del teclado.",
+    "Para cambiar de combinación, use las flechas ← y → del teclado; en el celular, deslice el calendario o use la barra inferior.",
   ]],
   ["🧰 Otras funciones", [
     "Horario manual: elija las secciones usted mismo y revise los choques.",
