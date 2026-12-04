@@ -63,13 +63,16 @@ El botón **🌐 Catálogo** carga las materias publicadas en `catalogo/materias
 Para publicar una versión nueva, exporte la biblioteca desde la aplicación (**📚 Biblioteca ▾ > Exportar**) y ejecute:
 
 ```powershell
-Copy-Item $HOME\Downloads\armahorario-biblioteca.txt catalogo\materias.txt
+git pull --ff-only
+node scripts/actualizar-catalogo.mjs
 git add catalogo/materias.txt
 git commit -m "Actualizar catálogo"
 git push
 ```
 
-Si el navegador renombró la descarga, ajuste el nombre. El archivo es público: revíselo antes de publicarlo.
+El script toma la biblioteca más reciente de `Descargas`, agrega lo nuevo y actualiza lo repetido (materia por nombre, sección por número de clase). No borra materias ni secciones que falten en el archivo. Para quitar alguna, edite `catalogo/materias.txt` a mano.
+
+Con `--prueba` muestra el resumen sin modificar nada. También acepta la ruta de otro archivo. El catálogo es público: revíselo antes de publicarlo.
 
 ## Uso de la aplicación
 
