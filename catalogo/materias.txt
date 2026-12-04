@@ -30,14 +30,9 @@ MI 11:00AM - 1:00PM</div>
 <div id="MTG_INSTR$0">LUISA FERNANDA GARCIA VARGAS</div>
 <div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$0"><img alt="Abierta"/></div>
 
-### Inteligencia Artificial
-<span id="MTG_CLASS_NBR$span$0">3125</span>
-<div id="MTG_DAYTIME$0">MA JU 7:00AM - 9:00AM</div>
-<div id="MTG_ROOM$0">SC067-P110 / No requiere salón</div>
-<div id="MTG_INSTR$0">ALEXANDER CAICEDO DORADO</div>
+### Fundamentos de Electrónica de Potencia
+<span id="MTG_CLASS_NBR$span$0">6991</span>
+<div id="MTG_DAYTIME$0">MA JU 9:00AM - 11:00AM</div>
+<div id="MTG_ROOM$0">SC009-P112 / LB012-P102</div>
+<div id="MTG_INSTR$0">RAFAEL FERNANDO DIEZ MEDINA</div>
 <div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$0"><img alt="Abierta"/></div>
-<span id="MTG_CLASS_NBR$span$1">6636</span>
-<div id="MTG_DAYTIME$1">MI VI 7:00AM - 9:00AM</div>
-<div id="MTG_ROOM$1">SC002-P401 / SC067-S004</div>
-<div id="MTG_INSTR$1">JOHAN SEBASTIAN PEÑA CAMPOS</div>
-<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$1"><img alt="Abierta"/></div>
