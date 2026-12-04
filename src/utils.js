@@ -581,9 +581,13 @@ function _slotsToDatetime(slots) {
     .join("\n");
 }
 
+// Orden alfabético en español: ignora tildes y mayúsculas, y ordena números como números
+const _collator = new Intl.Collator("es", { sensitivity: "base", numeric: true });
+export const compareByName = (a, b) => _collator.compare(a.name, b.name);
+
 export function exportLibraryTxt(subs) {
   const parts = [];
-  for (const sub of subs) {
+  for (const sub of [...subs].sort(compareByName)) {
     if (!sub.sections.length) continue;   // omitir materias sin secciones
     parts.push(`### ${sub.name}`);
     sub.sections.forEach((sec, i) => {

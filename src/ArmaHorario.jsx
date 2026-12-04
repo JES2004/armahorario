@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import {
   PAL, EMPTY_SF, uid, mergeSections, mergeImport,
   secKey, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
-  exportLibraryTxt, downloadTextFile, fetchCatalog,
+  exportLibraryTxt, downloadTextFile, fetchCatalog, compareByName,
   LS_KEYS, loadLS, saveLS,
 } from "./utils.js";
 import { THEME_CSS, initialTheme } from "./theme.js";
@@ -102,7 +102,7 @@ export default function App() {
 
   // ── Derivados ──────────────────────────────────────────────────────────────
   const displaySubs = useMemo(() =>
-    [...subs].sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" })),
+    [...subs].sort(compareByName),
     [subs]);
 
   // Ref para navegación con teclado sin closure stale
@@ -328,7 +328,7 @@ export default function App() {
 
   // ── Handlers: biblioteca ───────────────────────────────────────────────────
   const openLibrary = (text, emptyMsg) => {
-    const blocks = parseLibraryFile(text);
+    const blocks = parseLibraryFile(text).sort(compareByName);
     if (!blocks.length) { setLibraryMsg({ text: emptyMsg, ok: false }); setLibraryImport(null); return; }
     setLibraryMsg({ text: "", ok: false });
     // subsRef: el catálogo llega de forma asíncrona y las materias pueden haber cambiado
