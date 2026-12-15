@@ -2,7 +2,7 @@
 //   node build.mjs           compila una vez
 //   node build.mjs --watch   recompila cada vez que se guarda un archivo
 import * as esbuild from "esbuild";
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 
 const watch = process.argv.includes("--watch");
 
@@ -53,8 +53,10 @@ const generarHtml = {
       await writeFile("dist/ArmaHorario.html", html, "utf8");
       await writeFile("dist/index.html", html, "utf8"); // página de inicio en GitHub Pages
       // Solo se publica la versión cifrada
-      await copyFile("catalogo/catalogo.enc", "dist/catalogo.enc").catch(() =>
-        console.log("Aviso: falta catalogo/catalogo.enc. Ejecute node scripts/cifrar-datos.mjs"));
+      const cifrados = (await readdir("catalogo").catch(() => [])).filter(n => n.endsWith(".enc"));
+      for (const n of cifrados) await copyFile(`catalogo/${n}`, `dist/${n}`);
+      for (const n of ["catalogo.enc", "malla-mecatronica.enc"])
+        if (!cifrados.includes(n)) console.log(`Aviso: falta catalogo/${n}. Ejecute node scripts/cifrar-datos.mjs`);
       const kb = (Buffer.byteLength(html) / 1024).toFixed(0);
       console.log(`[${hora}] Listo: dist/ArmaHorario.html y dist/index.html (${kb} KB)`);
     });
@@ -73,6 +75,17 @@ const opciones = {
   logLevel: "warning",
   plugins: [generarHtml],
 };
+
+// Lector de PDF aparte: se descarga solo al subir un informe
+await esbuild.build({
+  entryPoints: ["src/lectorPdf.js"],
+  outfile: "dist/lector-pdf.js",
+  bundle: true,
+  minify: true,
+  format: "iife",
+  charset: "utf8",
+  logLevel: "error",
+});
 
 if (watch) {
   const ctx = await esbuild.context(opciones);

@@ -1,6 +1,7 @@
 // Cifra los datos privados antes de publicarlos: privado/materias.txt -> catalogo/catalogo.enc
+// También cifra las mallas: privado/malla-*.json -> catalogo/malla-*.enc
 // Uso: node scripts/cifrar-datos.mjs
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
@@ -35,10 +36,20 @@ export async function pedirClave() {
 
 export async function cifrarCatalogo(clave) {
   const texto = await readFile(ORIGEN, "utf8");
-  const sobre = await cifrar(texto, clave || await pedirClave());
+  clave ||= await pedirClave();
+  const sobre = await cifrar(texto, clave);
   await mkdir(ruta("catalogo"), { recursive: true });
   await writeFile(DESTINO, sobre, "utf8");
   console.log("Cifrado: catalogo/catalogo.enc");
+  // Las mallas usan la misma clave que el catálogo
+  for (const nombre of await readdir(ruta("privado"))) {
+    const malla = nombre.match(/^(malla-[a-z0-9-]+)\.json$/);
+    if (!malla) continue;
+    const json = await readFile(ruta(`privado/${nombre}`), "utf8");
+    JSON.parse(json); // mejor fallar aquí que publicar un archivo dañado
+    await writeFile(ruta(`catalogo/${malla[1]}.enc`), await cifrar(json, clave), "utf8");
+    console.log(`Cifrado: catalogo/${malla[1]}.enc`);
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

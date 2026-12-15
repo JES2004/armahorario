@@ -2,6 +2,7 @@
 // Constantes
 // ─────────────────────────────────────────────────────────────────────────────
 import { descifrar } from "./cifrado.js";
+import { analizarInforme } from "./informe.js";
 import html2canvas from "html2canvas";
 
 export const DAYS = ["L","M","X","J","V","S"];
@@ -606,14 +607,37 @@ export function exportLibraryTxt(subs) {
   return parts.join("\n");
 }
 
-// Catálogo común: biblioteca publicada junto al sitio. Al abrir el HTML como
-// archivo local se consulta la copia publicada en GitHub Pages.
-const CATALOG_PUBLIC_URL = "https://jes2004.github.io/armahorario/catalogo.enc";
-export async function fetchCatalog(clave) {
-  const url = location.protocol.startsWith("http") ? "catalogo.enc" : CATALOG_PUBLIC_URL;
-  const res = await fetch(url, { cache: "no-cache" });
+// Archivos publicados junto al sitio. Al abrir el HTML como archivo local
+// se consulta la copia publicada en GitHub Pages.
+const SITIO = "https://jes2004.github.io/armahorario/";
+const urlPublicada = nombre => (location.protocol.startsWith("http") ? "" : SITIO) + nombre;
+
+async function descargarCifrado(nombre, clave) {
+  const res = await fetch(urlPublicada(nombre), { cache: "no-cache" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return descifrar(await res.text(), clave);
+}
+
+// Catálogo común de materias
+export const fetchCatalog = clave => descargarCifrado("catalogo.enc", clave);
+export const fetchMalla = async (id, clave) => JSON.parse(await descargarCifrado(`malla-${id}.enc`, clave));
+
+// El lector de PDF solo se descarga cuando alguien sube su informe
+let lector;
+function cargarLectorPdf() {
+  return lector ||= new Promise((ok, mal) => {
+    const s = document.createElement("script");
+    s.src = urlPublicada("lector-pdf.js");
+    s.onload = () => ok(globalThis.ArmaLectorPdf);
+    s.onerror = () => { lector = null; s.remove(); mal(new Error("No se pudo descargar el lector de PDF.")); };
+    document.head.appendChild(s);
+  });
+}
+
+// El PDF se procesa en el navegador; no se envía a ningún servidor
+export async function leerInforme(archivo) {
+  const leer = await cargarLectorPdf();
+  return analizarInforme(await leer(new Uint8Array(await archivo.arrayBuffer())));
 }
 
 // Para búsquedas: ignora mayúsculas y tildes

@@ -33,6 +33,13 @@ No hay pruebas automáticas ni linter.
 
 - Texto plano solo en `privado/` (ignorado por Git). Se publica `catalogo/catalogo.enc` (`src/cifrado.js`, `scripts/cifrar-datos.mjs`); `fetchCatalog(clave)` en `utils.js` lo descarga y descifra.
 - La clave no va en el repositorio ni en el respaldo JSON.
+- Mallas: `privado/malla-*.json` -> `catalogo/malla-*.enc` con el mismo script y la misma clave.
+
+## Informe de avance
+
+- `src/informe.js` lee el PDF y lo cruza con la malla. No guardar nombre ni identificación; no subir informes reales al repositorio.
+- `src/lectorPdf.js` (pdf.js) se compila aparte en `dist/lector-pdf.js`.
+- `node scripts/probar-informe.mjs informe.pdf` prueba el lector en consola.
 
 ## Invariantes
 
