@@ -34,21 +34,30 @@ export async function pedirClave() {
   return clave;
 }
 
+// Solo reescribe el archivo si el contenido cambió, para que Git no vea cambios falsos
+async function escribirCifrado(texto, destino, clave, nombre) {
+  const sinBom = t => t.replace(/^\uFEFF/, "");
+  const anterior = await readFile(destino, "utf8").catch(() => null);
+  if (anterior && await descifrar(anterior, clave).then(t => sinBom(t) === sinBom(texto), () => false)) {
+    console.log(`Sin cambios: ${nombre}`);
+    return;
+  }
+  await writeFile(destino, await cifrar(texto, clave), "utf8");
+  console.log(`Cifrado: ${nombre}`);
+}
+
 export async function cifrarCatalogo(clave) {
   const texto = await readFile(ORIGEN, "utf8");
   clave ||= await pedirClave();
-  const sobre = await cifrar(texto, clave);
   await mkdir(ruta("catalogo"), { recursive: true });
-  await writeFile(DESTINO, sobre, "utf8");
-  console.log("Cifrado: catalogo/catalogo.enc");
+  await escribirCifrado(texto, DESTINO, clave, "catalogo/catalogo.enc");
   // Las mallas usan la misma clave que el catálogo
   for (const nombre of await readdir(ruta("privado"))) {
     const malla = nombre.match(/^(malla-[a-z0-9-]+)\.json$/);
     if (!malla) continue;
     const json = await readFile(ruta(`privado/${nombre}`), "utf8");
     JSON.parse(json); // mejor fallar aquí que publicar un archivo dañado
-    await writeFile(ruta(`catalogo/${malla[1]}.enc`), await cifrar(json, clave), "utf8");
-    console.log(`Cifrado: catalogo/${malla[1]}.enc`);
+    await escribirCifrado(json, ruta(`catalogo/${malla[1]}.enc`), clave, `catalogo/${malla[1]}.enc`);
   }
 }
 
