@@ -5,7 +5,8 @@ import { readFile, writeFile, readdir, stat, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cifrarCatalogo } from "./cifrar-datos.mjs";
+import { cifrarCatalogo, pedirClave } from "./cifrar-datos.mjs";
+import { descifrar, estaCifrado } from "../src/cifrado.js";
 
 const CATALOGO = fileURLToPath(new URL("../privado/materias.txt", import.meta.url));
 const SECCION = /<span id="MTG_CLASS_NBR\$span\$(\d+)">([^<]*)<\/span>\s*<div id="MTG_DAYTIME\$\1">([^<]*)<\/div>\s*<div id="MTG_ROOM\$\1">([^<]*)<\/div>\s*<div id="MTG_INSTR\$\1">([^<]*)<\/div>\s*<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG\$\1"><img alt="([^"]*)"\/><\/div>/g;
@@ -83,7 +84,14 @@ try {
   const reemplazar = args.includes("--reemplazar");
   const origen = args.find(a => !a.startsWith("-")) || await ultimaDescarga();
 
-  const entrantes = leer(await readFile(origen, "utf8"), origen);
+  let texto = await readFile(origen, "utf8"), clave;
+  if (estaCifrado(texto)) {
+    clave = await pedirClave();
+    texto = await descifrar(texto.replace(/^\uFEFF/, "").trim(), clave).catch(() => {
+      throw new Error(`${origen}: la clave no abre el archivo exportado.`);
+    });
+  }
+  const entrantes = leer(texto, origen);
   if (!entrantes.length) throw new Error(`${origen}: no contiene materias.`);
   // Al reemplazar no se lee el contenido anterior como base, solo para informar lo que sale
   const anteriores = leer(await readFile(CATALOGO, "utf8").catch(e => { if (e.code === "ENOENT") return ""; throw e; }), CATALOGO);
@@ -111,7 +119,7 @@ try {
     console.log(reemplazar
       ? "Catálogo reemplazado."
       : "Catálogo actualizado. No se borró ninguna materia ni sección.");
-    await cifrarCatalogo();
+    await cifrarCatalogo(clave);
   }
 } catch (error) {
   console.error(`Error: ${error.message}`);

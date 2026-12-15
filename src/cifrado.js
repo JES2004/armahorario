@@ -23,6 +23,9 @@ export async function cifrar(texto, clave) {
   return JSON.stringify({ v: 1, iter: ITERACIONES, salt: aB64(salt), iv: aB64(iv), data: aB64(new Uint8Array(datos)) });
 }
 
+// ¿El texto es un sobre generado por cifrar()?
+export const estaCifrado = texto => /^\uFEFF?\s*\{"v":\d+,"iter":/.test(texto);
+
 // Con una clave equivocada lanza un error de nombre "OperationError"
 export async function descifrar(sobre, clave) {
   const s = JSON.parse(sobre);

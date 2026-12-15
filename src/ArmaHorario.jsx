@@ -5,6 +5,7 @@ import {
   exportLibraryTxt, downloadTextFile, fetchCatalog, compareByName,
   LS_KEYS, loadLS, saveLS,
 } from "./utils.js";
+import { cifrar, descifrar, estaCifrado } from "./cifrado.js";
 import { THEME_CSS, initialTheme } from "./theme.js";
 import { MOBILE_CSS } from "./mobile.js";
 import { useComboEngine }    from "./hooks/useComboEngine.js";
@@ -348,7 +349,7 @@ export default function App() {
     } catch (e) {
       if (e.name === "OperationError") {
         setLibraryMsg({ text: "", ok: false });
-        setKeyPrompt({ error: "Clave incorrecta. Intente de nuevo.", busy: false });
+        setKeyPrompt({ error: "Clave incorrecta. Intente de nuevo.", busy: false, retry: loadCatalog });
       } else {
         setKeyPrompt(null);
         setLibraryMsg({ text: "No se pudo cargar el catálogo. Revise su conexión e intente de nuevo.", ok: false });
@@ -358,14 +359,28 @@ export default function App() {
   const handleCatalog = () => {
     const clave = loadLS(LS_KEYS.dataKey, "");
     if (clave) loadCatalog(clave);
-    else setKeyPrompt({ error: "", busy: false });
+    else setKeyPrompt({ error: "", busy: false, retry: loadCatalog });
+  };
+  const openLibraryFile = async (content, clave) => {
+    const emptyMsg = 'No se detectaron materias. Cada una debe empezar con "### Nombre".';
+    if (!estaCifrado(content)) { openLibrary(content, emptyMsg); return; }
+    const retry = c => openLibraryFile(content, c);
+    if (!clave) { setKeyPrompt({ error: "", busy: false, retry }); return; }
+    setKeyPrompt(p => p && { ...p, error: "", busy: true });
+    try {
+      const text = await descifrar(content.trim(), clave);
+      saveLS(LS_KEYS.dataKey, clave);
+      setKeyPrompt(null);
+      openLibrary(text, emptyMsg);
+    } catch (e) {
+      if (e.name === "OperationError") setKeyPrompt({ error: "Clave incorrecta. Intente de nuevo.", busy: false, retry });
+      else { setKeyPrompt(null); setLibraryMsg({ text: "El archivo cifrado está dañado.", ok: false }); }
+    }
   };
   const handleLibraryFile = e => {
     const file = e.target.files[0]; if (!file) return;
     const reader = new FileReader();
-    reader.onload = ev => {
-      openLibrary(ev.target.result || "", 'No se detectaron materias. Cada una debe empezar con "### Nombre".');
-    };
+    reader.onload = ev => openLibraryFile(ev.target.result || "", loadLS(LS_KEYS.dataKey, ""));
     reader.readAsText(file, "UTF-8");
     e.target.value = "";
   };
@@ -416,10 +431,13 @@ export default function App() {
   };
 
   // ── Handler: exportar biblioteca ──────────────────────────────────────────
-  const handleExportLibrary = () => {
+  // Con clave guardada la biblioteca sale cifrada; sin ella (quien no usa el catálogo), en texto plano
+  const handleExportLibrary = async () => {
     if (!subs.some(s => s.sections.length > 0)) return;
     const txt = exportLibraryTxt(subs);
-    downloadTextFile("armahorario-biblioteca.txt", txt);
+    const clave = loadLS(LS_KEYS.dataKey, "");
+    downloadTextFile("armahorario-biblioteca.txt", clave ? await cifrar(txt, clave) : txt);
+    setLibraryMsg({ text: clave ? "✓ Biblioteca exportada cifrada." : "✓ Biblioteca exportada sin cifrar (no hay clave guardada).", ok: true });
   };
 
   // ── Handler: nuevo semestre ───────────────────────────────────────────────
@@ -587,7 +605,7 @@ ${MOBILE_CSS}`}</style>
       )}
       {showHelp && <HelpModal onClose={closeHelp} />}
 
-      {keyPrompt && <KeyModal {...keyPrompt} onSubmit={loadCatalog} onClose={() => setKeyPrompt(null)} />}
+      {keyPrompt && <KeyModal error={keyPrompt.error} busy={keyPrompt.busy} onSubmit={keyPrompt.retry} onClose={() => setKeyPrompt(null)} />}
       {projectHook.projectModal && (
         <ProjectModal
           mode={projectHook.projectModal} json={projectHook.projectJSON} copied={projectHook.copiedProject}

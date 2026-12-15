@@ -21,10 +21,10 @@ function preguntar(texto) {
   });
 }
 
-async function pedirClave() {
+export async function pedirClave() {
   if (process.env.ARMAHORARIO_CLAVE) return process.env.ARMAHORARIO_CLAVE.trim();
   const clave = await preguntar("Clave de cifrado: ");
-  if (clave.length < 12) throw new Error("La clave debe tener al menos 12 caracteres.");
+  if (clave.length < 8) throw new Error("La clave debe tener al menos 8 caracteres.");
   const anterior = await readFile(DESTINO, "utf8").catch(() => null);
   // Si ya abre el archivo publicado no hace falta confirmarla
   if (anterior && await descifrar(anterior, clave).then(() => true, () => false)) return clave;
@@ -33,9 +33,9 @@ async function pedirClave() {
   return clave;
 }
 
-export async function cifrarCatalogo() {
+export async function cifrarCatalogo(clave) {
   const texto = await readFile(ORIGEN, "utf8");
-  const sobre = await cifrar(texto, await pedirClave());
+  const sobre = await cifrar(texto, clave || await pedirClave());
   await mkdir(ruta("catalogo"), { recursive: true });
   await writeFile(DESTINO, sobre, "utf8");
   console.log("Cifrado: catalogo/catalogo.enc");

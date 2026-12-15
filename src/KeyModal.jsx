@@ -14,10 +14,10 @@ export default function KeyModal({ error, busy, onSubmit, onClose }) {
     <dialog ref={ref} className="ah-help" aria-labelledby="ah-key-title" onClose={onClose}>
       <form onSubmit={enviar} style={{ padding:"18px" }}>
         <h2 id="ah-key-title" style={{ margin:"0 0 5px", fontSize:"15px", color:"var(--amber)" }}>
-          Clave del catálogo
+          Clave de los datos
         </h2>
         <p style={{ margin:"0 0 10px", fontSize:"12px", lineHeight:1.6, color:"var(--text-secondary)" }}>
-          El catálogo está cifrado. Escriba la clave que le compartieron; se recordará en este navegador.
+          La información está cifrada. Escriba la clave que le compartieron; se recordará en este navegador.
         </p>
         <input type={ver ? "text" : "password"} value={clave} onChange={e => setClave(e.target.value)}
           autoFocus autoComplete="off" aria-label="Clave"
@@ -31,7 +31,7 @@ export default function KeyModal({ error, busy, onSubmit, onClose }) {
         <button type="submit" disabled={busy}
           style={{ width:"100%", background:"var(--amber)", border:"none", borderRadius:"7px", padding:"10px",
             color:"var(--on-accent)", fontWeight:700, cursor:"pointer", fontFamily:"inherit", fontSize:"12px" }}>
-          {busy ? "Abriendo…" : "Abrir catálogo"}
+          {busy ? "Abriendo…" : "Abrir"}
         </button>
         <button type="button" onClick={() => ref.current.close()}
           style={{ width:"100%", marginTop:"6px", background:"transparent", border:"none", padding:"8px",
