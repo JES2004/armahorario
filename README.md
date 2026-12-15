@@ -76,7 +76,7 @@ El script toma la biblioteca más reciente de `Descargas`, la combina con `priva
 
 Para cambiar la clave o cifrar tras editar `privado/materias.txt` a mano: `node scripts/cifrar-datos.mjs`. Use una frase de al menos 8 caracteres.
 
-Ese mismo comando cifra las mallas (`privado/malla-*.json`). Para probar el lector del informe de avance: `node scripts/probar-informe.mjs informe.pdf`.
+Ese mismo comando cifra las mallas (`privado/malla-*.json`). Para probar el lector del informe de avance: `node scripts/probar-informe.mjs informe.pdf`. Para probar el planificador de semestres: `node scripts/probar-planificador.mjs informe.pdf 20`.
 
 ## Uso de la aplicación
 

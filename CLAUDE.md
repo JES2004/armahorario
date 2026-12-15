@@ -41,6 +41,12 @@ No hay pruebas automáticas ni linter.
 - `src/lectorPdf.js` (pdf.js) se compila aparte en `dist/lector-pdf.js`.
 - `node scripts/probar-informe.mjs informe.pdf` prueba el lector en consola.
 
+## Planificador
+
+- `src/planificador.js`: funciones puras. `planificar(malla, estadoDeMalla(...), informe, { tope, promedioEsperado })` ordena lo que falta por semestre (requisitos AND, `requisitosAlternos` OR, `creditosMinimos`), reparte énfasis, electivas, complementarias y la práctica, y calcula el promedio mínimo para evitar la prueba académica.
+- `src/PlanificadorTab.jsx`: pestaña "Plan". El informe y la malla viven solo en memoria de la sesión (`memoria`); no se guardan en `localStorage`. Solo se persisten programa, tope y promedio esperado (`LS_KEYS.planificador`).
+- `node scripts/probar-planificador.mjs informe.pdf [tope] [promedioEsperado]` prueba el plan en consola.
+
 ## Invariantes
 
 - Identificar secciones con `secKey()` (`classNbr` y, si falta, `id`). Lo persistente (anclas, selección manual, favoritos, `comboKey`) debe sobrevivir a una reimportación; `uid()` no es estable.

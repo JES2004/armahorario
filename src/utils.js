@@ -93,6 +93,7 @@ export const LS_KEYS = {
   disabled:   "armahorario-disabled-subs",
   helpSeen:   "armahorario-help-seen",
   dataKey:    "armahorario-data-key",
+  planificador: "armahorario-planificador",
 };
 
 export function downloadTextFile(filename, text, type = "text/plain") {

@@ -19,6 +19,7 @@ import KeyModal     from "./KeyModal.jsx";
 import MateriasTab  from "./MateriasTab.jsx";
 import HorariosTab  from "./HorariosTab.jsx";
 import ManualTab    from "./ManualTab.jsx";
+import PlanificadorTab from "./PlanificadorTab.jsx";
 
 const DEFAULT_PREFS = {
   minStart: "06:00", maxEnd: "22:00", sort: "compact",
@@ -491,7 +492,7 @@ ${MOBILE_CSS}`}</style>
         </div>
         <div className="ah-header-actions" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
           <div className="ah-tabs" style={{ display: "flex", background: "var(--bg-surface)", borderRadius: "7px", padding: "3px", gap: "2px" }}>
-            {[["m", "📚 Materias"], ["h", "📅 Horarios"], ["a", "✏️ Manual"]].map(([t, label]) => (
+            {[["m", "📚 Materias"], ["h", "📅 Horarios"], ["a", "✏️ Manual"], ["p", "🎓 Plan"]].map(([t, label]) => (
               <button key={t} onClick={() => setTab(t)}
                 style={{ padding: "5px 12px", borderRadius: "5px", border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: "11px", fontWeight: 600, backgroundColor: tab === t ? "var(--border-default)" : "transparent", color: tab === t ? "var(--text-primary)" : "var(--text-tertiary)" }}>
                 {label}
@@ -598,6 +599,7 @@ ${MOBILE_CSS}`}</style>
             onGoToMaterias={() => setTab("m")}
           />
         )}
+        {tab === "p" && <PlanificadorTab />}
       </div>
 
       {exportModal && (
