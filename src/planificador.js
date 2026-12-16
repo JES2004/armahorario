@@ -28,7 +28,7 @@ export const nombrePeriodo = p => {
 };
 const siguientePeriodo = p => {
   const x = partesPeriodo(p);
-  return x.prefijo === "Pri" ? `SegPe${x.anio}` : `PriPe${x.anio + 1}`;
+  return x.prefijo === "Pri" ? `TerPe${x.anio}` : `PriPe${x.anio + 1}`;
 };
 
 // ── Topes de créditos ────────────────────────────────────────────────────────
@@ -117,7 +117,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
   const desfase = cursados - contados;
   const numeroDe = p => periodos.filter(q => ordenPeriodo(q) <= ordenPeriodo(p)).length + desfase;
   // Periodos entre el primero y el último del informe en los que no hubo materias (posibles pausas)
-  const posicion = p => { const x = partesPeriodo(p); return x.anio * 2 + (x.prefijo === "Seg" ? 1 : 0); };
+  const posicion = p => { const x = partesPeriodo(p); return x.anio * 2 + (x.prefijo === "Ter" ? 1 : 0); };
   const periodosSinMaterias = contados ? posicion(periodos[contados - 1]) - posicion(periodos[0]) + 1 - contados : 0;
   const periodoDe = j => {
     let p = periodos[periodos.length - 1];
@@ -264,17 +264,15 @@ export function planificar(malla, estado, informe, opciones = {}) {
   const candidatos = (malla.enfasis || []).filter(e => !tomadas.has(e.codigo));
   const necesarias = Math.ceil(faltan("enfasis") / reglas.creditosEnfasis);
   const elegidas = (opciones.enfasis || []).map(c => candidatos.find(e => e.codigo === c)).filter(Boolean).slice(0, necesarias);
-  // Lo que el estudiante no eligió se completa con las que ya puede cursar primero y que sí se alcanzan a cursar
-  const resto = candidatos.filter(e => !elegidas.includes(e) && alcanzable({ curso: e }))
-    .sort((a, b) => requisitosOk(a, hechasBase, credBase) === requisitosOk(b, hechasBase, credBase) ? 0 : requisitosOk(a, hechasBase, credBase) ? -1 : 1);
-  const lista = [...elegidas, ...resto].slice(0, necesarias);
+  // Sin sugerencias: solo se planifican las materias de énfasis que el estudiante eligió
+  const lista = elegidas;
   let creditosEnfasisSueltos = faltan("enfasis");
   for (const e of lista) {
     bloques.push({ tipo: "enfasis", codigo: e.codigo, nombre: e.nombre, creditos: credE(e), curso: e });
     creditosEnfasisSueltos -= credE(e);
   }
   if (creditosEnfasisSueltos > 0) {
-    avisos.push({ nivel: "aviso", texto: `No hay suficientes materias de énfasis disponibles en la malla; quedan ${creditosEnfasisSueltos} créditos de énfasis por definir.` });
+    avisos.push({ nivel: "aviso", texto: `Faltan ${creditosEnfasisSueltos} créditos de énfasis por elegir; se reservan como bloque sin materia concreta.` });
     bloques.push({ tipo: "enfasis", creditos: creditosEnfasisSueltos });
   }
   for (const [tipo, pendiente] of [["complementarias", faltan("complementarias")], ["electivas", electivas]])

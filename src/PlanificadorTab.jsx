@@ -358,21 +358,21 @@ export default function PlanificadorTab() {
           <div style={caja}>
             <h3 style={titulo}>Materias de énfasis</h3>
             <p style={{ margin: "0 0 8px", fontSize: "12px", lineHeight: 1.6, color: "var(--text-secondary)" }}>
-              Faltan {plan.enfasis.necesarias} materias de {plan.enfasis.creditos} créditos. Elija las que prefiera; las demás se sugieren según lo que ya puede cursar.
+              Faltan {plan.enfasis.necesarias} materias de {plan.enfasis.creditos} créditos. Elija las que prefiera; el resto queda como bloque de énfasis sin materia concreta.
               Elegidas por usted: {Math.min(enfasisPropias.length, plan.enfasis.necesarias)} de {plan.enfasis.necesarias}.
             </p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: "6px" }}>
               {plan.enfasis.disponibles.map(e => {
-                const propia = enfasisPropias.includes(e.codigo), enPlan = plan.enfasis.elegidas.includes(e.codigo);
+                const propia = enfasisPropias.includes(e.codigo);
                 const lleno = enfasisPropias.length >= plan.enfasis.necesarias && !propia;
                 return (
-                  <label key={e.codigo} style={{ display: "flex", gap: "8px", alignItems: "flex-start", padding: "7px 9px", borderRadius: "8px", cursor: lleno ? "default" : "pointer", opacity: lleno && !enPlan ? 0.5 : 1,
+                  <label key={e.codigo} style={{ display: "flex", gap: "8px", alignItems: "flex-start", padding: "7px 9px", borderRadius: "8px", cursor: lleno ? "default" : "pointer", opacity: lleno ? 0.5 : 1,
                     border: `1px solid ${propia ? "var(--purple)" : "var(--border-default)"}`, background: propia ? "var(--purple-bg)" : "var(--bg-inset)", fontSize: "12px" }}>
-                    <input type="checkbox" checked={enPlan} disabled={lleno} onChange={() => alternarEnfasis(e.codigo)} style={{ marginTop: "2px" }} />
+                    <input type="checkbox" checked={propia} disabled={lleno} onChange={() => alternarEnfasis(e.codigo)} style={{ marginTop: "2px" }} />
                     <span>
                       <span style={{ fontWeight: propia ? 700 : 500 }}>{e.nombre}</span>
                       <span style={{ display: "block", fontSize: "10px", color: "var(--text-tertiary)" }}>
-                        {e.creditos} créditos · {propia ? "Elegida" : enPlan ? "Sugerida" : "Disponible"}{e.cumple ? "" : " · Aún no cumple requisitos"}
+                        {e.creditos} créditos · {propia ? "Elegida" : "Disponible"}{e.cumple ? "" : " · Aún no cumple requisitos"}
                       </span>
                     </span>
                   </label>

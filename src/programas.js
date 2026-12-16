@@ -8,8 +8,8 @@ export const REGLAS_BASE = {
   bloques: { enfasis: 3, complementarias: 3, electivas: 2 },
   // Todas las materias de énfasis valen lo mismo, salvo que la malla indique `creditos` en alguna
   creditosEnfasis: 3,
-  // Prefijos de periodo (PriPe2026, SegPe2026) que cuentan como semestre; los demás, como Ter, no
-  periodosSemestre: ["Pri", "Seg"],
+  // Prefijos de periodo (PriPe2026, TerPe2026) que cuentan como semestre; Seg es intersemestral y no cuenta
+  periodosSemestre: ["Pri", "Ter"],
   practica: {
     patron: /pr[aá]ctica profesional/i,
     // La prepráctica no tiene créditos y se ve hasta `anticipacion` periodos antes de la práctica
