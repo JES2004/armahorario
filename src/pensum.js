@@ -3,18 +3,17 @@ import { normalizeText } from "./utils.js";
 import { GRUPOS_INSTITUCIONALES, CLASIFICACION } from "./programas.js";
 
 // Pasteles con la misma saturación y luminosidad para que combinen entre sí; el texto de los bloques es siempre oscuro.
-// `complementarias` usa exactamente rgb(236, 214, 226).
 export const TEXTO_BLOQUE = "#20242c";
 export const CATEGORIAS = {
   mat:             { nombre: "Matemáticas",              fondo: "hsl(214 62% 84%)", borde: "hsl(214 42% 52%)" },
   fis:             { nombre: "Físicas",                  fondo: "hsl(178 48% 80%)", borde: "hsl(178 40% 40%)" },
   prog:            { nombre: "Programación",             fondo: "hsl(28 85% 82%)",  borde: "hsl(28 62% 50%)" },
-  elec:            { nombre: "Electrónica",              fondo: "hsl(300 52% 83%)", borde: "hsl(300 34% 52%)" },
+  elec:            { nombre: "Electrónica",              fondo: "hsl(318 62% 81%)", borde: "hsl(318 46% 48%)" },
   prod:            { nombre: "Producto",                 fondo: "hsl(50 92% 78%)",  borde: "hsl(46 70% 44%)" },
-  inst:            { nombre: "Institucionales",          fondo: "hsl(220 9% 83%)",  borde: "hsl(220 8% 52%)" },
+  inst:            { nombre: "Institucionales",          fondo: "hsl(212 8% 72%)",  borde: "hsl(212 8% 40%)" },
   electivas:       { nombre: "Electivas",                fondo: "hsl(138 42% 80%)", borde: "hsl(138 32% 42%)" },
-  enfasis:         { nombre: "Énfasis",                  fondo: "hsl(262 60% 87%)", borde: "hsl(262 38% 56%)" },
-  complementarias: { nombre: "Complementarias",          fondo: "rgb(236, 214, 226)", borde: "hsl(321 24% 58%)" },
+  enfasis:         { nombre: "Énfasis",                  fondo: "hsl(266 68% 82%)", borde: "hsl(266 46% 50%)" },
+  complementarias: { nombre: "Complementarias",          fondo: "hsl(80 52% 76%)",  borde: "hsl(80 40% 38%)" },
   final:           { nombre: "Grado y proyecto social",  fondo: "hsl(2 74% 83%)",   borde: "hsl(2 52% 52%)" },
   otra:            { nombre: "Sin clasificar",           fondo: "hsl(40 18% 86%)",  borde: "hsl(40 12% 52%)" },
 };
@@ -76,6 +75,7 @@ export function construirNodos({ malla, plan, reglas, tablero = {}, sustitucione
     const sust = sustituciones[m.codigo] && grupoDe(m)?.alternativas.find(a => a[0] === sustituciones[m.codigo]);
     const base = { key: m.codigo, codigo: m.codigo, nombre: m.nombre, creditos: m.creditos, cat: categoriaDe(m), grupo: grupoDe(m)?.id || null,
       requisitos: reqDe(m), creditosMinimos: m.creditosMinimos, linea: m.linea, original: m.codigo };
+    if (reglas.despuesDePractica?.includes(m.codigo)) base.requisitos = [...base.requisitos, { codigo: "practica", alterno: false }];
     if (!t && sust && sust[0] !== m.codigo) { base.codigo = sust[0]; base.nombre = sust[1]; base.sustituida = true; }
     if (t) {
       if (t.alterno) { base.codigo = t.alterno.codigo; base.nombre = t.alterno.nombre; base.sustituida = true; }
@@ -132,10 +132,11 @@ export function construirNodos({ malla, plan, reglas, tablero = {}, sustitucione
   const porCodigo = new Map();
   for (const n of nodos) { porCodigo.set(n.original || n.codigo, n); if (n.codigo) porCodigo.set(n.codigo, n); }
   porCodigo.set("prep", prepNodo);
+  porCodigo.set("practica", practicaNodo);
   const aristas = [];
   for (const n of nodos) for (const r of n.requisitos) {
     const a = porCodigo.get(r.codigo);
-    if (a && a !== n) aristas.push({ desde: a.key, hacia: n.key, alterno: r.alterno, malo: a.numero !== null && n.numero !== null && a.numero >= n.numero });
+    if (a && a !== n) aristas.push({ desde: a.key, hacia: n.key, cat: a.cat, alterno: r.alterno, malo: a.numero !== null && n.numero !== null && a.numero >= n.numero });
   }
 
   const maximo = Math.max(cursados, plan.resumen.fin?.numero || 0, ...nodos.map(n => n.numero || 0));

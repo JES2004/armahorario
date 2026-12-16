@@ -5,11 +5,25 @@ import { GRUPOS_INSTITUCIONALES } from "./programas.js";
 const botonMini = { background: "transparent", border: "1px solid var(--border-strong)", borderRadius: "5px", color: "var(--text-secondary)", cursor: "pointer", fontSize: "11px", lineHeight: 1, padding: "3px 6px", fontFamily: "inherit" };
 const campo = { padding: "6px 7px", borderRadius: "7px", border: "1px solid var(--border-default)", background: "var(--bg-input)", color: "inherit", fontFamily: "inherit", fontSize: "12px" };
 const etiqueta = { display: "flex", flexDirection: "column", gap: "3px", fontSize: "11px", color: "var(--text-secondary)" };
-const ANCHO = 156;
+const ANCHO = 156, HUECO = 28; // ancho del bloque y de la calle entre columnas, por donde bajan las flechas
+
+// Polilínea con esquinas redondeadas
+function redondeada(pts, r = 6) {
+  const p = pts.filter((q, i) => i === 0 || q[0] !== pts[i - 1][0] || q[1] !== pts[i - 1][1]);
+  let d = `M${p[0][0]},${p[0][1]}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const [x0, y0] = p[i - 1], [x1, y1] = p[i], [x2, y2] = p[i + 1];
+    const l1 = Math.hypot(x1 - x0, y1 - y0), l2 = Math.hypot(x2 - x1, y2 - y1), rr = Math.min(r, l1 / 2, l2 / 2);
+    if (rr < 0.5) { d += ` L${x1},${y1}`; continue; }
+    d += ` L${x1 - ((x1 - x0) / l1) * rr},${y1 - ((y1 - y0) / l1) * rr} Q${x1},${y1} ${x1 + ((x2 - x1) / l2) * rr},${y1 + ((y2 - y1) / l2) * rr}`;
+  }
+  const u = p[p.length - 1];
+  return `${d} L${u[0]},${u[1]}`;
+}
 const ESTADOS = { aprobada: "Aprobada", curso: "En curso", plan: "En el plan", sinubicar: "Sin ubicar" };
 
 // Pensum en bloques: una columna por semestre, flechas de prerrequisito y arrastre (o toque y «Mover aquí») para reubicar.
-export default function PensumBoard({ malla, plan, reglas, tablero, sustituciones, bloques, onFijar, onTablero, onBloques, onSustituir, onRestablecer }) {
+export default function PensumBoard({ malla, plan, reglas, tablero, sustituciones, bloques, ocultas, onOcultas, onFijar, onTablero, onBloques, onSustituir, onRestablecer }) {
   const datos = useMemo(() => construirNodos({ malla, plan, reglas, tablero, sustituciones, bloques }), [malla, plan, reglas, tablero, sustituciones, bloques]);
   const { nodos, aristas, columnas, presentes, sinColor, cursados } = datos;
   const [sel, setSel] = useState(null);
@@ -17,10 +31,17 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
   const [flechas, setFlechas] = useState([]);
   const [modoFlechas, setModoFlechas] = useState("todas");
   const [aviso, setAviso] = useState("");
+  const [sinCeros, setSinCeros] = useState(false);
+  const [sinAprobadas, setSinAprobadas] = useState(false);
   const [form, setForm] = useState({ tipo: "electivas", codigo: "", nombre: "", creditos: "3", semestre: String(plan.resumen.primerSemestre) });
   const refs = useRef({});
+  const colRefs = useRef({});
   const interior = useRef(null);
   const selNodo = nodos.find(n => n.key === sel);
+  // Materias que el estudiante no quiere ver: ocultas a mano, las de 0 créditos (charlas) o las aprobadas
+  const oculto = n => ocultas.includes(n.key) || (sinCeros && n.creditos === 0) || (sinAprobadas && n.estado === "aprobada");
+  const visiblesNodos = nodos.filter(n => !oculto(n));
+  const numeroDeKey = new Map(nodos.map(n => [n.key, n.numero]));
   const foco = hover || sel;
 
   const mover = (nodo, numero) => {
@@ -50,23 +71,52 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
     setForm(f => ({ ...f, codigo: "", nombre: "" }));
   };
 
-  // Posición de las flechas: se miden los bloques ya dibujados
+  // Rutas de las flechas: salen del prerrequisito, bajan por la calle entre columnas y cruzan las columnas intermedias por los huecos entre bloques
   useLayoutEffect(() => {
     const el = interior.current;
     if (!el) return undefined;
     const calcular = () => {
-      const base = el.getBoundingClientRect(), pos = {};
-      for (const [k, nodo] of Object.entries(refs.current)) if (nodo) {
-        const r = nodo.getBoundingClientRect();
-        pos[k] = { izq: r.left - base.left, der: r.right - base.left, y: r.top - base.top + r.height / 2 };
+      const base = el.getBoundingClientRect();
+      const rect = e => { const r = e.getBoundingClientRect(); return { l: r.left - base.left, r: r.right - base.left, t: r.top - base.top, b: r.bottom - base.top }; };
+      const cols = {}, pos = {};
+      for (const [n, c] of Object.entries(colRefs.current)) if (c) cols[n] = { ...rect(c), huecos: [], bloques: [] };
+      for (const [k, nodo] of Object.entries(refs.current)) {
+        const n = numeroDeKey.get(k);
+        if (!nodo || !cols[n]) continue;
+        const r = rect(nodo);
+        pos[k] = { ...r, n, y: (r.t + r.b) / 2 };
+        cols[n].bloques.push(r);
       }
+      for (const c of Object.values(cols)) {
+        c.bloques.sort((x, y) => x.t - y.t);
+        c.huecos = c.bloques.length ? [c.bloques[0].t - HUECO / 4, ...c.bloques.map(x => x.b + HUECO / 4)] : [c.t + 50];
+        // Los huecos entre bloques ya quedan a HUECO/4 de cada uno; el primero va justo encima del primer bloque
+      }
+      const calle = g => (cols[g] && cols[g + 1] ? (cols[g].r + cols[g + 1].l) / 2 : null);
       const salida = [];
-      for (const a of aristas) {
+      aristas.forEach((a, i) => {
         const o = pos[a.desde], d = pos[a.hacia];
-        if (!o || !d) continue;
-        const dx = Math.max(30, Math.abs(d.izq - o.der) / 2);
-        salida.push({ ...a, trazo: `M${o.der},${o.y} C${o.der + dx},${o.y} ${d.izq - dx},${d.y} ${d.izq},${d.y}` });
-      }
+        if (!o || !d) return;
+        const dx = ((i % 5) - 2) * 4, dy = ((i % 3) - 1) * 3;
+        if (d.n <= o.n) { // mismo semestre o hacia atrás: curva directa, siempre en rojo
+          const k = Math.max(30, Math.abs(d.l - o.r) / 2);
+          salida.push({ ...a, malo: true, trazo: `M${o.r},${o.y} C${o.r + k},${o.y} ${d.l - k},${d.y} ${d.l},${d.y}` });
+          return;
+        }
+        const pts = [[o.r, o.y]];
+        let y = o.y;
+        for (let g = o.n; g < d.n; g++) {
+          const x = calle(g);
+          if (x === null) break;
+          pts.push([x + dx, y]);
+          if (g + 1 < d.n) {
+            const hs = cols[g + 1].huecos;
+            const ny = hs.reduce((m, h) => (Math.abs(h - y) < Math.abs(m - y) ? h : m), hs[0]) + dy;
+            pts.push([x + dx, ny]); y = ny;
+          } else { pts.push([x + dx, d.y]); pts.push([d.l, d.y]); }
+        }
+        salida.push({ ...a, trazo: redondeada(pts) });
+      });
       setFlechas(prev => (JSON.stringify(prev) === JSON.stringify(salida) ? prev : salida));
     };
     calcular();
@@ -74,11 +124,12 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
     ro.observe(el);
     window.addEventListener("resize", calcular);
     return () => { ro.disconnect(); window.removeEventListener("resize", calcular); };
-  }, [aristas, nodos]);
+  }, [aristas, nodos, sinCeros, sinAprobadas, ocultas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visibles = flechas.filter(f => modoFlechas === "todas" || (modoFlechas === "foco" && foco && (f.desde === foco || f.hacia === foco)));
   const columnasLista = Array.from({ length: columnas }, (_, i) => i + 1);
   const sinUbicar = nodos.filter(n => n.numero === null);
+  const ocultasLista = nodos.filter(n => ocultas.includes(n.key));
   const alternativas = selNodo?.grupo && selNodo.estado !== "aprobada" && selNodo.estado !== "curso" ? GRUPOS_INSTITUCIONALES.find(g => g.id === selNodo.grupo) : null;
   const nombreCol = n => (n > cursados ? "Plan" : n === cursados && plan.academico.proyeccion[0]?.enCurso ? "En curso" : "Cursado");
 
@@ -102,6 +153,11 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
         </label>
         <button type="button" style={botonMini} onClick={onRestablecer}>Restablecer vista de cursadas</button>
       </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", alignItems: "center", marginBottom: "8px", fontSize: "11px", color: "var(--text-secondary)" }}>
+        <label style={{ display: "inline-flex", gap: "5px", alignItems: "center" }}><input type="checkbox" checked={sinCeros} onChange={e => setSinCeros(e.target.checked)} />Ocultar las de 0 créditos (charlas)</label>
+        <label style={{ display: "inline-flex", gap: "5px", alignItems: "center" }}><input type="checkbox" checked={sinAprobadas} onChange={e => setSinAprobadas(e.target.checked)} />Ocultar las aprobadas</label>
+        {ocultas.length > 0 && <button type="button" style={botonMini} onClick={() => onOcultas([])}>Mostrar las {ocultas.length} ocultas a mano</button>}
+      </div>
       {sinColor.length > 0 && <p style={{ margin: "0 0 8px", fontSize: "10px", color: "var(--text-tertiary)" }}>Líneas sin color asignado: {sinColor.join(", ")}.</p>}
       {aviso && <p role="alert" style={{ margin: "0 0 8px", padding: "6px 9px", borderRadius: "7px", fontSize: "12px", color: "var(--amber)", background: "var(--amber-bg-3)", border: "1px solid var(--amber-44)" }}>{aviso}</p>}
 
@@ -120,6 +176,7 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
                 </select>
               </label>
             )}
+            <button type="button" style={botonMini} onClick={() => { onOcultas([...ocultas, selNodo.key]); setSel(null); }}>Ocultar</button>
             {selNodo.propio && <button type="button" style={botonMini} onClick={() => { setSel(null); onBloques(bloques.filter(b => b.id !== selNodo.id)); }}>Eliminar bloque</button>}
             <button type="button" style={botonMini} onClick={() => setSel(null)}>Cerrar</button>
           </div>
@@ -127,14 +184,14 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
       )}
 
       <div style={{ overflowX: "auto", paddingBottom: "6px" }}>
-        <div ref={interior} style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${columnas}, minmax(${ANCHO}px, 1fr))`, gap: "8px", minWidth: `${columnas * (ANCHO + 8)}px` }}>
+        <div ref={interior} style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${columnas}, minmax(${ANCHO}px, 1fr))`, gap: `${HUECO}px`, minWidth: `${columnas * (ANCHO + HUECO)}px` }}>
           {columnasLista.map(n => {
-            const items = nodos.filter(x => x.numero === n);
-            const total = items.filter(x => x.estado !== "sinubicar").reduce((s, x) => s + x.creditos, 0);
+            const items = visiblesNodos.filter(x => x.numero === n).sort((x, y) => (x.creditos === 0) - (y.creditos === 0));
+            const total = nodos.filter(x => x.numero === n).reduce((s, x) => s + x.creditos, 0);
             const pasado = n <= cursados;
             return (
-              <div key={n} onDragOver={e => e.preventDefault()} onDrop={e => soltar(e, n)}
-                style={{ minHeight: "120px", padding: "6px", borderRadius: "9px", background: pasado ? "var(--bg-surface)" : "var(--bg-inset)", border: `1px ${pasado ? "solid" : "dashed"} var(--border-default)` }}>
+              <div key={n} ref={c => { colRefs.current[n] = c; }} onDragOver={e => e.preventDefault()} onDrop={e => soltar(e, n)}
+                style={{ minHeight: "120px", padding: "6px 6px 16px", borderRadius: "9px", background: pasado ? "var(--bg-surface)" : "var(--bg-inset)", border: `1px ${pasado ? "solid" : "dashed"} var(--border-default)` }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "6px" }}>
                   <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)" }}>Semestre {n}</span>
                   <span style={{ fontSize: "10px", color: "var(--text-tertiary)" }}>{nombreCol(n)} · {total} cr</span>
@@ -142,7 +199,7 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
                 {selNodo?.movible && selNodo.numero !== n && (
                   <button type="button" style={{ ...botonMini, width: "100%", marginBottom: "6px", color: "var(--amber)", borderColor: "var(--amber-44)" }} onClick={() => { mover(selNodo, n); setSel(null); }}>Mover aquí</button>
                 )}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: `${HUECO / 2}px` }}>
                   {items.map(x => <Bloque key={x.key} x={x} sel={sel === x.key} resaltado={foco && (foco === x.key || flechas.some(f => (f.desde === foco && f.hacia === x.key) || (f.hacia === foco && f.desde === x.key)))}
                     refs={refs} onSel={() => setSel(sel === x.key ? null : x.key)} onHover={setHover} />)}
                 </div>
@@ -151,19 +208,22 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
           })}
           <svg aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: 2 }}>
             <defs>
-              {[["n", "var(--text-tertiary)"], ["r", "var(--red)"], ["f", "var(--text-primary)"]].map(([id, color]) => (
-                <marker key={id} id={`ah-flecha-${id}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" style={{ fill: color }} /></marker>
+              {[...Object.keys(CATEGORIAS), "mal"].map(id => (
+                <marker key={id} id={`ah-flecha-${id}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0,0 L8,4 L0,8 z" style={{ fill: id === "mal" ? "var(--red)" : CATEGORIAS[id].borde }} /></marker>
               ))}
             </defs>
             {visibles.map((f, i) => {
-              const activa = foco && (f.desde === foco || f.hacia === foco), tipo = f.malo ? "r" : activa ? "f" : "n";
-              return <path key={i} d={f.trazo} fill="none" markerEnd={`url(#ah-flecha-${tipo})`} strokeDasharray={f.alterno ? "4 3" : undefined}
-                style={{ stroke: f.malo ? "var(--red)" : activa ? "var(--text-primary)" : "var(--text-tertiary)", strokeWidth: activa ? 2 : 1.2, opacity: activa || f.malo ? 0.95 : 0.45 }} />;
+              const activa = foco && (f.desde === foco || f.hacia === foco);
+              const color = f.malo ? "var(--red)" : (CATEGORIAS[f.cat] || CATEGORIAS.otra).borde;
+              return <path key={i} d={f.trazo} fill="none" markerEnd={`url(#ah-flecha-${f.malo ? "mal" : (CATEGORIAS[f.cat] ? f.cat : "otra")})`} strokeDasharray={f.alterno ? "4 3" : undefined}
+                style={{ stroke: color, strokeWidth: activa ? 2.6 : 1.5, opacity: activa || f.malo ? 1 : 0.7 }} />;
             })}
           </svg>
         </div>
       </div>
 
+      {ocultasLista.length > 0 && <p style={{ margin: "8px 0 0", fontSize: "10px", color: "var(--text-tertiary)" }}>Ocultas a mano: {ocultasLista.map(n => n.nombre).join(", ")}.</p>}
       {sinUbicar.length > 0 && (
         <p style={{ margin: "8px 0 0", fontSize: "11px", color: "var(--red)" }}>Sin ubicar en el plan: {sinUbicar.map(n => n.nombre).join(", ")}. Toque una para ver el motivo.</p>
       )}

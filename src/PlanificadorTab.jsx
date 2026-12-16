@@ -87,7 +87,7 @@ const Leyenda = ({ items }) => (
 const LEYENDA_AVANCE = [[AVANCE.aprobado, "Aprobados"], [AVANCE.enCurso, "En curso"], [AVANCE.plan, "En el plan"], [AVANCE.falta, "Sin cubrir"]];
 
 export default function PlanificadorTab() {
-  const [pref, setPref] = useState(() => ({ programa: LISTA_PROGRAMAS[0].id, tope: 20, esperado: "", practica: true, practicaSemestre: "", enfasis: {}, fijadas: {}, cursados: "", escenarios: [], bloques: {}, tablero: {}, sustituciones: {}, ...loadLS(LS_KEYS.planificador, {}) }));
+  const [pref, setPref] = useState(() => ({ programa: LISTA_PROGRAMAS[0].id, tope: 20, esperado: "", practica: true, practicaSemestre: "", enfasis: {}, fijadas: {}, cursados: "", escenarios: [], bloques: {}, tablero: {}, sustituciones: {}, ocultas: {}, ...loadLS(LS_KEYS.planificador, {}) }));
   const [malla, setMalla] = useState(() => memoria.mallas[pref.programa] || null);
   const [informe, setInforme] = useState(() => memoria.informe);
   const [mensaje, setMensaje] = useState(null);
@@ -147,6 +147,7 @@ export default function PlanificadorTab() {
   const reglas = useMemo(() => reglasDe(pref.programa), [pref.programa]);
   const bloquesProp = useMemo(() => pref.bloques?.[pref.programa] || [], [pref.bloques, pref.programa]);
   const tableroProg = useMemo(() => pref.tablero?.[pref.programa] || {}, [pref.tablero, pref.programa]);
+  const ocultasProg = useMemo(() => pref.ocultas?.[pref.programa] || [], [pref.ocultas, pref.programa]);
   const sustProg = useMemo(() => pref.sustituciones?.[pref.programa] || {}, [pref.sustituciones, pref.programa]);
   // Si el informe trae una alternativa institucional, cuenta como la materia de la malla que reemplaza
   const informeUsado = useMemo(() => (informe && malla ? aplicarAlternativas(malla, informe) : informe), [informe, malla]);
@@ -471,7 +472,7 @@ export default function PlanificadorTab() {
 
         <div style={caja}>
           <h3 style={titulo}>Pensum en bloques</h3>
-          <PensumBoard malla={malla} plan={plan} reglas={reglas} tablero={tableroProg} sustituciones={sustProg} bloques={bloquesProp}
+          <PensumBoard malla={malla} plan={plan} reglas={reglas} tablero={tableroProg} sustituciones={sustProg} bloques={bloquesProp} ocultas={ocultasProg} onOcultas={l => porPrograma("ocultas", () => l)}
             onFijar={fijarItem} onTablero={moverCursada} onBloques={l => porPrograma("bloques", () => l)} onSustituir={sustituir} onRestablecer={() => porPrograma("tablero", () => ({}))} />
         </div>
 

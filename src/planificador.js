@@ -208,7 +208,10 @@ export function planificar(malla, estado, informe, opciones = {}) {
 
   // 1) Núcleo: cada semestre, primero las materias con la cadena de dependientes más larga.
   //    Si se eligió el semestre de la práctica, se le deja espacio.
-  let pendientes = [...estado.faltantes];
+  // Con práctica en el plan, las materias que la exigen se ubican después de ella (paso 2)
+  const despues = new Set(planPractica ? reglas.despuesDePractica || [] : []);
+  const diferidas = estado.faltantes.filter(m => despues.has(m.codigo));
+  let pendientes = estado.faltantes.filter(m => !despues.has(m.codigo));
   const prio = prioridades(pendientes);
   const itemNucleo = (m, fijada) => ({ tipo: "nucleo", codigo: m.codigo, nombre: m.nombre, creditos: m.creditos, linea: m.linea, fijada,
     repeticion: intentosFallidos.has(m.codigo), notasPrevias: intentosFallidos.get(m.codigo) || [] });
@@ -257,6 +260,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
     bloques.push({ tipo: "practica", nombre: p.nombre, creditos: p.creditos, requisitos: p.requisitos || [], minIndice });
     if (electivas < p.creditos) avisos.push({ nivel: "aviso", texto: `La ${p.nombre} (${p.creditos} créditos) supera en ${p.creditos - electivas} los créditos de electivas que faltaban.` });
     electivas = Math.max(0, electivas - p.creditos);
+    for (const m of diferidas) bloques.push({ tipo: "nucleo", codigo: m.codigo, nombre: m.nombre, creditos: m.creditos, curso: m, despuesDePractica: true });
   }
 
   // ¿Se podrá cumplir alguna vez con lo que ya está en el plan?
@@ -285,8 +289,10 @@ export function planificar(malla, estado, informe, opciones = {}) {
     for (let n = pendiente; n > 0; n -= reglas.bloques[tipo]) bloques.push({ tipo, creditos: Math.min(reglas.bloques[tipo], n) });
 
   const indiceDe = s => sems.indexOf(s) + 1;
+  let indicePractica = null;
   const sirve = (s, b) => s.carga + b.creditos <= s.cap
     && indiceDe(s) >= (b.minIndice || 1)
+    && (!b.despuesDePractica || (indicePractica !== null && indiceDe(s) > indicePractica))
     && (b.requisitos || []).every(r => cumple(r, s.hechas))
     && (!b.curso || requisitosOk(b.curso, s.hechas, s.creditosInicio));
 
@@ -325,6 +331,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
     mejor.carga += b.creditos;
     if (b.tipo === "practica") {
       const i = indiceDe(mejor);
+      indicePractica = i;
       if (!prepVigente(i)) {
         sems[i - 2].items.push({ tipo: "prepractica", nombre: prep.nombre, creditos: prep.creditos });
         if (prepCurso) avisos.push({ nivel: "aviso", texto: `La ${prep.nombre} del semestre ${prepNumero} vence: quedaría ${cursados + i - prepNumero} periodos antes de la práctica y el máximo es ${prep.anticipacion}. Se planifica de nuevo en el semestre ${cursados + i - 1}.` });
@@ -382,6 +389,13 @@ export function planificar(malla, estado, informe, opciones = {}) {
     creditosHasta += s.carga;
     if (s.carga > topes.maximo) avisos.push({ nivel: "error", texto: `El semestre ${s.numero} tiene ${s.carga} créditos y el máximo permitido es ${topes.maximo}.` });
     else if (s.carga > s.tope) avisos.push({ nivel: "aviso", texto: `El semestre ${s.numero} tiene ${s.carga} créditos y supera el tope de ${s.tope} para ese semestre.` });
+  }
+
+  // Lo que exige la práctica debe ir en un semestre posterior
+  const numPractica = semestres.find(s => s.items.some(i => i.tipo === "practica"))?.numero;
+  if (numPractica) for (const c of despues) {
+    const n = semestres.find(s => s.items.some(i => i.codigo === c))?.numero;
+    if (n && n <= numPractica) avisos.push({ nivel: "error", texto: `«${nombreDe(c)}» está en el semestre ${n} y debe ir después de la práctica (semestre ${numPractica}).` });
   }
 
   const a = estado.academico;
