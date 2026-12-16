@@ -10,97 +10,17 @@
 
 import { ordenPeriodo } from "./informe.js";
 import { reglasDe } from "./programas.js";
+import { r2, suma, codigoDe, ORDEN_TIPO, partesPeriodo, siguientePeriodo, nombrePeriodo, recargoDe, topeEfectivo, promedioMinimo, requisitosDe, prioridades } from "./planificadorBase.js";
 
-const r2 = x => Math.round(x * 100) / 100;
-const suma = (lista, f) => lista.reduce((s, x) => s + f(x), 0);
-const codigoDe = r => r?.codigo ?? r;
-const ORDEN_TIPO = { nucleo: 0, prepractica: 1, practica: 2, enfasis: 3, complementarias: 4, electivas: 5 };
+export { nombrePeriodo, opcionesTope, etiquetaTope, recargoDe, topeEfectivo, promedioMinimo } from "./planificadorBase.js";
 
-// ── Periodos ─────────────────────────────────────────────────────────────────
-const partesPeriodo = p => {
-  const m = p?.match(/^([A-Za-z]+?)Pe(\d{4})$/);
-  return m ? { prefijo: m[1].slice(0, 3), anio: Number(m[2]) } : null;
-};
-const NOMBRES = { Pri: "Primer periodo", Seg: "Segundo periodo", Ter: "Tercer periodo" };
-export const nombrePeriodo = p => {
-  const x = partesPeriodo(p);
-  return x ? `${NOMBRES[x.prefijo] || x.prefijo} ${x.anio}` : p || "";
-};
-const siguientePeriodo = p => {
-  const x = partesPeriodo(p);
-  return x.prefijo === "Pri" ? `TerPe${x.anio}` : `PriPe${x.anio + 1}`;
-};
-
-// ── Topes de créditos ────────────────────────────────────────────────────────
-// 10 (media matrícula), 20 (normal), 21 (recargo) y 22 a 24 (recargo y promedio mínimo)
-export function opcionesTope(topes) {
-  const o = [topes.mediaMatricula, topes.normal];
-  for (let c = topes.conRecargo; c <= topes.maximo; c++) o.push(c);
-  return o;
-}
-
-export function etiquetaTope(c, topes) {
-  if (c === topes.mediaMatricula) return `${c} (media matrícula)`;
-  if (c <= topes.normal) return `${c} (normal)`;
-  if (c <= topes.conRecargo) return `${c} (con recargo)`;
-  return `${c} (recargo y promedio de ${String(topes.promedioParaExceder).replace(".", ",")} o más)`;
-}
-
-// Por encima del máximo normal hay recargo; por encima del tope con recargo se exige promedio
-export const recargoDe = (creditos, topes) => ({
-  recargo: creditos > topes.normal,
-  requierePromedio: creditos > topes.conRecargo,
-});
-
-export function topeEfectivo(tope, acumulado, topes) {
-  const puede = acumulado !== null && acumulado >= topes.promedioParaExceder;
-  return tope > topes.conRecargo && !puede ? topes.conRecargo : tope;
-}
-
-// ── Prueba académica ─────────────────────────────────────────────────────────
-// Promedio mínimo que se necesita en un periodo para no quedar en prueba.
-// El acumulado, redondeado a dos decimales, debe superar 3,25 y el del periodo 2,50.
-export function promedioMinimo(sumaNotas, creditosPrevios, creditos, cfg = {}) {
-  if (!creditos) return { minimo: null, posible: true };
-  const { pruebaPromedio: pp = 3.25, pruebaPeriodo: pe = 2.5 } = cfg;
-  const x = Math.max(((pp + 0.005) * (creditosPrevios + creditos) - sumaNotas) / creditos, pe + 0.005, 0);
-  const minimo = Math.ceil(x * 100 - 1e-9) / 100;
-  return { minimo, posible: minimo <= 5 };
-}
-
-// ── Orden de las materias ────────────────────────────────────────────────────
-const requisitosDe = m => [...(m.requisitos || []), ...(m.requisitosAlternos || [])].map(codigoDe);
-
-// Largo de la cadena de materias que dependen de cada una: las más largas se programan primero
-function prioridades(pendientes) {
-  const porCodigo = new Map(pendientes.map(m => [m.codigo, m]));
-  const hijos = new Map(pendientes.map(m => [m.codigo, []]));
-  for (const m of pendientes) for (const r of requisitosDe(m)) if (porCodigo.has(r)) hijos.get(r).push(m.codigo);
-  const memo = new Map(), visitando = new Set();
-  const largo = c => {
-    if (memo.has(c)) return memo.get(c);
-    if (visitando.has(c)) return 0; // ciclo en la malla: se corta
-    visitando.add(c);
-    const v = 1 + Math.max(0, ...hijos.get(c).map(largo));
-    visitando.delete(c);
-    memo.set(c, v);
-    return v;
-  };
-  pendientes.forEach(m => largo(m.codigo));
-  return memo;
-}
-
-// ── Planificador ─────────────────────────────────────────────────────────────
-// opciones: {
-//   tope (créditos por semestre, 20 por defecto), promedioEsperado, maxSemestres,
-//   practica: { incluir (true por defecto), semestre (número real del semestre, o vacío para automático) },
-//   enfasis: códigos de las materias de énfasis que el estudiante quiere cursar
-// }
 export function planificar(malla, estado, informe, opciones = {}) {
   const reglas = reglasDe(malla.id);
   const { practica: rp } = reglas, prep = rp.prepractica;
   const topes = malla.topes;
   const tope = opciones.tope ?? topes.normal;
+  // Cada semestre puede tener su propio tope; si no lo tiene usa el general
+  const topeDe = numero => Number(opciones.topesPorSemestre?.[numero]) || tope;
   const maxSem = opciones.maxSemestres ?? 12;
   const cfg = malla.academico || {};
   const cursos = estado.cursos;
@@ -220,7 +140,8 @@ export function planificar(malla, estado, informe, opciones = {}) {
       hechas: new Set(prev ? [...prev.hechas, ...prev.items.filter(i => i.codigo).map(i => i.codigo)] : hechasBase),
       creditosInicio: prev ? prev.creditosInicio + prev.carga : credBase,
     };
-    s.cap = topeEfectivo(tope, acumulado(previos), topes);
+    s.topeElegido = topeDe(cursados + sems.length + 1);
+    s.cap = topeEfectivo(s.topeElegido, acumulado(previos), topes);
     sems.push(s);
     return s;
   };
@@ -371,7 +292,8 @@ export function planificar(malla, estado, informe, opciones = {}) {
       n: i + 1, numero: cursados + i + 1, periodo: periodoDe(i + 1),
       items, carga: s.carga, tope: s.cap,
       ...recargoDe(s.carga, topes),
-      limitadoPorPromedio: tope > topes.conRecargo && s.cap === topes.conRecargo,
+      topeElegido: s.topeElegido, personalizado: topeDe(cursados + i + 1) !== tope,
+      limitadoPorPromedio: s.topeElegido > topes.conRecargo && s.cap === topes.conRecargo,
     };
   });
 
@@ -425,7 +347,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
       }
     }
     if (credEnCurso > topes.maximo) avisos.push({ nivel: "error", texto: `El semestre actual suma ${credEnCurso} créditos y el máximo es ${topes.maximo}.` });
-    else if (credEnCurso > tope) avisos.push({ nivel: "aviso", texto: `El semestre actual suma ${credEnCurso} créditos, más que el tope elegido (${tope}).` });
+    else if (credEnCurso > topeDe(cursados)) avisos.push({ nivel: "aviso", texto: `El semestre actual suma ${credEnCurso} créditos, más que el tope elegido (${topeDe(cursados)}).` });
   }
 
   // Lo que exige la práctica debe ir en un semestre posterior

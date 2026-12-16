@@ -6,6 +6,8 @@ import { PROGRAMAS, reglasDe } from "./programas.js";
 import { aplicarAlternativas } from "./pensum.js";
 import PensumBoard from "./PensumBoard.jsx";
 import KeyModal from "./KeyModal.jsx";
+import EscenariosPlan from "./EscenariosPlan.jsx";
+import { n2, caja, titulo, th, td, boton, campo, etiqueta, NIVELES, AVANCE, COLOR_TIPO, NOMBRE_TIPO, botonMini, Aviso, Insignia, Dato, Barra, Leyenda, LEYENDA_AVANCE, Minimo } from "./planUI.jsx";
 
 const LISTA_PROGRAMAS = Object.values(PROGRAMAS);
 const TOPES_BASE = [10, 20, 21, 22, 23, 24];
@@ -14,80 +16,16 @@ const TOPES_BASE = [10, 20, 21, 22, 23, 24];
 // informe nunca se guardan en disco ni se envían a ningún servidor.
 const memoria = { mallas: {}, informe: null };
 
-const n2 = x => (x === null || x === undefined ? "—" : x.toFixed(2).replace(".", ","));
-const caja = { background: "var(--bg-surface)", border: "1px solid var(--border-default)", borderRadius: "10px", padding: "12px 14px", marginBottom: "12px" };
-const titulo = { margin: "0 0 8px", fontSize: "13px", fontWeight: 800, color: "var(--amber)" };
-const th = { textAlign: "left", padding: "6px 8px", fontSize: "11px", fontWeight: 700, color: "var(--text-tertiary)", borderBottom: "1px solid var(--border-default)", whiteSpace: "nowrap" };
-const td = { padding: "6px 8px", fontSize: "12px", borderBottom: "1px solid var(--border-subtle)", verticalAlign: "top" };
-const boton = { background: "var(--amber)", border: "none", borderRadius: "7px", padding: "8px 14px", color: "var(--on-accent)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "12px" };
-const campo = { padding: "7px 8px", borderRadius: "7px", border: "1px solid var(--border-default)", background: "var(--bg-input)", color: "inherit", fontFamily: "inherit", fontSize: "12px" };
-const etiqueta = { display: "flex", flexDirection: "column", gap: "3px", fontSize: "11px", color: "var(--text-secondary)" };
-const NIVELES = {
-  error: { color: "var(--red)", fondo: "var(--red-bg)", borde: "var(--red-border-2)" },
-  aviso: { color: "var(--amber)", fondo: "var(--amber-bg-3)", borde: "var(--amber-44)" },
-  ok:    { color: "var(--green)", fondo: "var(--green-bg)", borde: "var(--green-border)" },
-};
-// Colores de las barras: avance de la carrera y tipo de materia dentro de un semestre
-const AVANCE = { aprobado: "var(--green)", enCurso: "var(--blue)", plan: "var(--amber)", falta: "var(--border-strong)" };
-const COLOR_TIPO = { nucleo: "var(--blue)", prepractica: "var(--orange)", practica: "var(--amber)", enfasis: "var(--purple)", complementarias: "var(--green)", electivas: "var(--yellow)" };
-const NOMBRE_TIPO = { nucleo: "Núcleo", prepractica: "Prepráctica", practica: "Práctica profesional", enfasis: "Énfasis", complementarias: "Complementarias", electivas: "Electivas" };
-
-const botonMini = { background: "transparent", border: "1px solid var(--border-strong)", borderRadius: "5px", color: "var(--text-secondary)", cursor: "pointer", fontSize: "11px", lineHeight: 1, padding: "2px 5px", fontFamily: "inherit" };
-
 // Los ajustes de un plan (lo único que se guarda en un escenario) se traducen a opciones del planificador
 const numeroValido = v => { const n = Number(String(v).replace(",", ".")); return String(v) !== "" && n >= 0 && n <= 5 ? n : undefined; };
 const opcionesDe = a => ({
   tope: a.tope, promedioEsperado: numeroValido(a.esperado),
   practica: { incluir: a.practica !== false, semestre: Number(a.practicaSemestre) || null },
-  enfasis: a.enfasis || [], fijadas: a.fijadas || {}, bloquesPropios: a.bloques || [], semestresCursados: Number(a.cursados) || undefined,
+  enfasis: a.enfasis || [], fijadas: a.fijadas || {}, bloquesPropios: a.bloques || [], semestresCursados: Number(a.cursados) || undefined, topesPorSemestre: a.topesSem || {},
 });
 
-const Aviso = ({ nivel, children }) => (
-  <p role={nivel === "error" ? "alert" : "status"}
-    style={{ margin: "0 0 8px", padding: "8px 10px", borderRadius: "7px", fontSize: "12px", lineHeight: 1.5,
-      color: NIVELES[nivel].color, background: NIVELES[nivel].fondo, border: `1px solid ${NIVELES[nivel].borde}` }}>
-    {children}
-  </p>
-);
-const Insignia = ({ nivel, children }) => (
-  <span style={{ display: "inline-block", padding: "1px 7px", borderRadius: "10px", fontSize: "10px", fontWeight: 700,
-    color: NIVELES[nivel].color, background: NIVELES[nivel].fondo, border: `1px solid ${NIVELES[nivel].borde}` }}>{children}</span>
-);
-const Dato = ({ rotulo, valor, nivel }) => (
-  <div style={{ flex: "1 1 120px", background: "var(--bg-inset)", border: "1px solid var(--border-subtle)", borderRadius: "8px", padding: "8px 10px" }}>
-    <div style={{ fontSize: "10px", color: "var(--text-tertiary)" }}>{rotulo}</div>
-    <div style={{ fontSize: "17px", fontWeight: 800, color: nivel ? NIVELES[nivel].color : "var(--text-primary)" }}>{valor}</div>
-  </div>
-);
-
-// Barra apilada: cada segmento es { valor, color, nombre }. Si la suma pasa del total, la escala se ajusta.
-function Barra({ segmentos, total, alto = 12, marca }) {
-  const suma = segmentos.reduce((s, x) => s + x.valor, 0);
-  const escala = Math.max(total, suma) || 1;
-  return (
-    <div role="img" aria-label={segmentos.map(s => `${s.nombre} ${s.valor}`).join(", ")}
-      style={{ position: "relative", display: "flex", height: `${alto}px`, borderRadius: `${alto / 2}px`, overflow: "hidden",
-        background: "var(--bg-inset)", border: "1px solid var(--border-default)" }}>
-      {segmentos.filter(s => s.valor > 0).map(s => (
-        <div key={s.nombre} title={`${s.nombre}: ${s.valor}`} style={{ width: `${(s.valor / escala) * 100}%`, background: s.color, transition: "width .3s" }} />
-      ))}
-      {marca && marca < escala && <div title={`Tope normal: ${marca}`} style={{ position: "absolute", top: 0, bottom: 0, left: `${(marca / escala) * 100}%`, width: "2px", background: "var(--text-primary)", opacity: 0.55 }} />}
-    </div>
-  );
-}
-const Leyenda = ({ items }) => (
-  <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", margin: "6px 0 0", fontSize: "10px", color: "var(--text-secondary)" }}>
-    {items.map(([color, nombre]) => (
-      <span key={nombre} style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-        <span style={{ width: "9px", height: "9px", borderRadius: "50%", background: color, display: "inline-block" }} />{nombre}
-      </span>
-    ))}
-  </div>
-);
-const LEYENDA_AVANCE = [[AVANCE.aprobado, "Aprobados"], [AVANCE.enCurso, "En curso"], [AVANCE.plan, "En el plan"], [AVANCE.falta, "Sin cubrir"]];
-
 export default function PlanificadorTab() {
-  const [pref, setPref] = useState(() => ({ programa: LISTA_PROGRAMAS[0].id, tope: 20, esperado: "", practica: true, practicaSemestre: "", enfasis: {}, fijadas: {}, cursados: "", escenarios: [], bloques: {}, tablero: {}, sustituciones: {}, ocultas: {}, ...loadLS(LS_KEYS.planificador, {}) }));
+  const [pref, setPref] = useState(() => ({ programa: LISTA_PROGRAMAS[0].id, tope: 20, esperado: "", practica: true, practicaSemestre: "", enfasis: {}, fijadas: {}, cursados: "", escenarios: [], bloques: {}, tablero: {}, sustituciones: {}, ocultas: {}, topesSem: {}, ...loadLS(LS_KEYS.planificador, {}) }));
   const [malla, setMalla] = useState(() => memoria.mallas[pref.programa] || null);
   const [informe, setInforme] = useState(() => memoria.informe);
   const [mensaje, setMensaje] = useState(null);
@@ -147,14 +85,15 @@ export default function PlanificadorTab() {
   const reglas = useMemo(() => reglasDe(pref.programa), [pref.programa]);
   const bloquesProp = useMemo(() => pref.bloques?.[pref.programa] || [], [pref.bloques, pref.programa]);
   const tableroProg = useMemo(() => pref.tablero?.[pref.programa] || {}, [pref.tablero, pref.programa]);
+  const topesSemProg = useMemo(() => pref.topesSem?.[pref.programa] || {}, [pref.topesSem, pref.programa]);
   const ocultasProg = useMemo(() => pref.ocultas?.[pref.programa] || [], [pref.ocultas, pref.programa]);
   const sustProg = useMemo(() => pref.sustituciones?.[pref.programa] || {}, [pref.sustituciones, pref.programa]);
   // Si el informe trae una alternativa institucional, cuenta como la materia de la malla que reemplaza
   const informeUsado = useMemo(() => (informe && malla ? aplicarAlternativas(malla, informe) : informe), [informe, malla]);
   const ajustes = useMemo(() => ({
     tope: pref.tope, esperado: pref.esperado, practica: pref.practica !== false, practicaSemestre: pref.practicaSemestre,
-    enfasis: enfasisPropias, fijadas: pref.fijadas || {}, cursados: pref.cursados || "", bloques: bloquesProp,
-  }), [pref.tope, pref.esperado, pref.practica, pref.practicaSemestre, enfasisPropias, pref.fijadas, pref.cursados, bloquesProp]);
+    enfasis: enfasisPropias, fijadas: pref.fijadas || {}, cursados: pref.cursados || "", bloques: bloquesProp, topesSem: topesSemProg,
+  }), [pref.tope, pref.esperado, pref.practica, pref.practicaSemestre, enfasisPropias, pref.fijadas, pref.cursados, bloquesProp, topesSemProg]);
 
   // La malla con los requisitos extra del programa (por ejemplo Sentido de mi práctica antes de Proyecto Social)
   const mallaPlan = useMemo(() => {
@@ -200,12 +139,23 @@ export default function PlanificadorTab() {
     ...p, tope: a.tope, esperado: a.esperado, practica: a.practica, practicaSemestre: a.practicaSemestre,
     fijadas: a.fijadas || {}, cursados: a.cursados || "", enfasis: { ...p.enfasis, [p.programa]: a.enfasis || [] },
     bloques: { ...p.bloques, [p.programa]: a.bloques || [] },
+    topesSem: { ...p.topesSem, [p.programa]: a.topesSem || {} },
   }));
   const borrarEscenario = id => setPref(p => ({ ...p, escenarios: (p.escenarios || []).filter(e => e.id !== id) }));
   // Posiciones de las materias ya cursadas (solo vista), bloques propios y alternativas institucionales
   const porPrograma = (campo, valor) => setPref(p => ({ ...p, [campo]: { ...p[campo], [p.programa]: valor(p[campo]?.[p.programa]) } }));
   const moverCursada = (key, numero) => porPrograma("tablero", t => { const n = { ...(t || {}) }; if (numero === null) delete n[key]; else n[key] = numero; return n; });
   const sustituir = (codigo, alt) => porPrograma("sustituciones", t => { const n = { ...(t || {}) }; if (alt) n[codigo] = alt; else delete n[codigo]; return n; });
+  // Tope de créditos propio de un semestre ("" vuelve al general)
+  const topeSemestre = (numero, valor) => porPrograma("topesSem", t => { const n = { ...(t || {}) }; if (valor) n[numero] = Number(valor); else delete n[numero]; return n; });
+  const selectorTope = numero => (
+    <label style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", color: "var(--text-tertiary)" }}>Tope
+      <select aria-label={`Tope de créditos del semestre ${numero}`} value={topesSemProg[numero] ?? ""} onChange={e => topeSemestre(numero, e.target.value)} style={{ ...campo, padding: "2px 4px", fontSize: "11px" }}>
+        <option value="">General ({topes.includes(pref.tope) ? pref.tope : 20})</option>
+        {topes.map(c => <option key={c} value={c}>{malla ? etiquetaTope(c, malla.topes) : c}</option>)}
+      </select>
+    </label>
+  );
   const cambiosManuales = Object.keys(pref.fijadas || {}).length;
 
   const alternarEnfasis = codigo => setPref(p => {
@@ -519,6 +469,7 @@ export default function PlanificadorTab() {
                   </div>
                 );
               })}
+              <div style={{ marginTop: "4px" }}>{selectorTope(plan.resumen.cursados)}</div>
               {minimoDe(0, true) && <Minimo p={minimoDe(0, true)} />}
             </div>
           )}
@@ -528,6 +479,7 @@ export default function PlanificadorTab() {
                 <strong style={{ fontSize: "13px" }}>Semestre {s.numero}</strong>
                 <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{s.carga} de {s.tope} cr</span>
               </div>
+              <div style={{ margin: "2px 0 4px" }}>{selectorTope(s.numero)}</div>
               {s.periodo && <div style={{ fontSize: "10px", color: "var(--text-tertiary)", marginBottom: "5px" }}>{s.periodo} (estimado)</div>}
               <Barra alto={9} total={s.tope} marca={malla.topes.normal}
                 segmentos={Object.keys(NOMBRE_TIPO).map(t => ({ nombre: NOMBRE_TIPO[t], color: COLOR_TIPO[t], valor: s.items.filter(i => i.tipo === t).reduce((x, i) => x + i.creditos, 0) }))} />
@@ -581,71 +533,11 @@ export default function PlanificadorTab() {
           </div>
         )}
 
-        <div style={caja}>
-          <h3 style={titulo}>Escenarios</h3>
-          <p style={{ margin: "0 0 8px", fontSize: "11px", lineHeight: 1.6, color: "var(--text-tertiary)" }}>
-            Guarde los ajustes actuales (tope, práctica, énfasis, cambios manuales y promedio esperado) para comparar planes, por ejemplo con y sin práctica.
-            Solo se guardan los ajustes, nunca los datos del informe.
-          </p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "flex-end", marginBottom: "10px" }}>
-            <label style={etiqueta}>Nombre del escenario
-              <input type="text" maxLength={40} placeholder={`Escenario ${escenarios.length + 1}`} value={nombreEscenario}
-                onChange={e => setNombreEscenario(e.target.value)} style={{ ...campo, width: "200px" }} />
-            </label>
-            <button type="button" style={boton} onClick={guardarEscenario}>💾 Guardar plan actual</button>
-          </div>
-          {escenarios.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
-              {escenarios.map(e => (
-                <span key={e.id} style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 8px", borderRadius: "8px", border: "1px solid var(--border-default)", background: "var(--bg-inset)", fontSize: "12px" }}>
-                  {e.nombre}
-                  <button type="button" style={botonMini} onClick={() => cargarEscenario(e.ajustes)} aria-label={`Cargar ${e.nombre}`}>Cargar</button>
-                  <button type="button" style={botonMini} onClick={() => borrarEscenario(e.id)} aria-label={`Borrar ${e.nombre}`}>Borrar</button>
-                </span>
-              ))}
-            </div>
-          )}
-          {comparacion.length > 1 && (() => {
-            const validos = comparacion.filter(f => f.plan.resumen.errores === 0).map(f => f.plan.resumen.semestres);
-            const mejor = validos.length ? Math.min(...validos) : null;
-            return (
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ borderCollapse: "collapse", width: "100%", minWidth: "640px" }}>
-                  <thead><tr>{["Escenario", "Termina", "Semestres", "Carga máxima", "Con recargo", "Práctica", "Promedio mínimo más exigente", "Alertas"].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
-                  <tbody>
-                    {comparacion.map(f => {
-                      const r = f.plan.resumen;
-                      return (
-                        <tr key={f.id}>
-                          <td style={{ ...td, fontWeight: 700 }}>{f.nombre}</td>
-                          <td style={td}>{r.fin ? `Semestre ${r.fin.numero}${r.fin.periodo ? `, ${r.fin.periodo}` : ""}` : "—"}</td>
-                          <td style={td}>{r.semestres} {r.errores === 0 && r.semestres === mejor && <Insignia nivel="ok">Más corto</Insignia>}</td>
-                          <td style={td}>{r.cargaMaxima} cr</td>
-                          <td style={td}>{r.conRecargo ? `${r.conRecargo} ${r.conRecargo === 1 ? "semestre" : "semestres"}` : "No"}</td>
-                          <td style={td}>{r.semestrePractica ? `Semestre ${r.semestrePractica}` : f.plan.practica.hecha ? "Ya hecha" : "No"}</td>
-                          <td style={td}>{n2(r.promedioMinimoMaximo)}</td>
-                          <td style={td}>{r.errores ? <Insignia nivel="error">{r.errores} {r.errores === 1 ? "error" : "errores"}</Insignia> : <Insignia nivel="ok">Sin errores</Insignia>}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            );
-          })()}
-        </div>
+        <EscenariosPlan escenarios={escenarios} comparacion={comparacion} nombre={nombreEscenario} onNombre={setNombreEscenario}
+          onGuardar={guardarEscenario} onCargar={cargarEscenario} onBorrar={borrarEscenario} />
       </>)}
 
       {keyPrompt && <KeyModal error={keyPrompt.error} busy={keyPrompt.busy} onSubmit={keyPrompt.retry} onClose={() => setKeyPrompt(null)} />}
-    </div>
-  );
-}
-
-function Minimo({ p }) {
-  return (
-    <div style={{ marginTop: "6px", paddingTop: "6px", borderTop: "1px solid var(--border-default)", fontSize: "11px", lineHeight: 1.5,
-      color: p.posible ? "var(--text-secondary)" : "var(--red)" }}>
-      {p.posible ? <>Promedio mínimo del periodo para evitar la prueba: <strong>{n2(p.minimo)}</strong></> : "No se evita la prueba ni con 5,0 en este periodo."}
     </div>
   );
 }
