@@ -43,9 +43,10 @@ No hay pruebas automáticas ni linter.
 
 ## Planificador
 
-- `src/planificador.js`: funciones puras. `planificar(malla, estadoDeMalla(...), informe, { tope, promedioEsperado })` ordena lo que falta por semestre (requisitos AND, `requisitosAlternos` OR, `creditosMinimos`), reparte énfasis, electivas, complementarias y la práctica, y calcula el promedio mínimo para evitar la prueba académica.
-- `src/PlanificadorTab.jsx`: pestaña "Plan". El informe y la malla viven solo en memoria de la sesión (`memoria`); no se guardan en `localStorage`. Solo se persisten programa, tope y promedio esperado (`LS_KEYS.planificador`).
-- `node scripts/probar-planificador.mjs informe.pdf [tope] [promedioEsperado]` prueba el plan en consola.
+- `src/programas.js`: reglas por programa (bloques de créditos, créditos de énfasis, periodos que cuentan como semestre, práctica y prepráctica). Para agregar una carrera: una entrada en `PROGRAMAS` y su `privado/malla-<id>.json`.
+- `src/planificador.js`: funciones puras. Numera los semestres contando los periodos del informe; la prepráctica (sin créditos) va hasta 2 periodos antes de la práctica; todos los intentos cuentan en el promedio. `planificar(malla, estadoDeMalla(...), informe, { tope, promedioEsperado, practica: { incluir, semestre }, enfasis: [códigos], fijadas: {código: semestre}, semestresCursados })` ordena lo que falta por semestre (requisitos AND, `requisitosAlternos` OR, `creditosMinimos`), reparte énfasis, electivas, complementarias y la práctica, y calcula el promedio mínimo para evitar la prueba académica.
+- `src/PlanificadorTab.jsx`: pestaña "Plan". El informe y la malla viven solo en memoria de la sesión (`memoria`); no se guardan en `localStorage`. Solo se persisten ajustes (`LS_KEYS.planificador`): programa, tope, promedio esperado, práctica, énfasis, `fijadas` (materias movidas a mano, pueden incumplir requisitos y se marcan como error), `cursados` (corrige el número de semestre si hubo pausas) y `escenarios` (máx. 8, solo ajustes, nunca datos del informe). La prepráctica vence si queda a más de 2 periodos de la práctica y se vuelve a planificar.
+- `node scripts/probar-planificador.mjs informe.pdf [tope] [promedioEsperado] [semestreDePractica|sin]` prueba el plan en consola.
 
 ## Invariantes
 
