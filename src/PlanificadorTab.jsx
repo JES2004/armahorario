@@ -126,7 +126,8 @@ export default function PlanificadorTab() {
     if (item.tipo === "practica") return cambiar({ practicaSemestre: valor });
     setPref(p => {
       const f = { ...(p.fijadas || {}) };
-      if (valor) f[item.codigo] = Number(valor); else delete f[item.codigo];
+      const clave = item.tipo === "prepractica" ? "prep" : item.codigo;
+      if (valor) f[clave] = Number(valor); else delete f[clave];
       return { ...p, fijadas: f };
     });
   };
@@ -457,7 +458,7 @@ export default function PlanificadorTab() {
                       <span>{i.nombre} <span style={{ color: "var(--text-tertiary)" }}>· por inscribir</span></span>
                       <span style={{ display: "inline-flex", gap: "6px", alignItems: "center", whiteSpace: "nowrap", color: "var(--text-tertiary)" }}>
                         <span role="img" aria-label="Fijada a mano">📌</span>{i.creditos} cr
-                        {i.codigo && !i.propio && <button type="button" style={botonMini} title="Mover a otro semestre" aria-label={`Mover ${i.nombre} a otro semestre`} onClick={() => setMoviendo(moviendo === clave ? null : clave)}>⇄</button>}
+                        {(i.codigo || i.tipo === "prepractica") && !i.propio && <button type="button" style={botonMini} title="Mover a otro semestre" aria-label={`Mover ${i.nombre} a otro semestre`} onClick={() => setMoviendo(moviendo === clave ? null : clave)}>⇄</button>}
                       </span>
                     </div>
                     {moviendo === clave && (
@@ -492,7 +493,7 @@ export default function PlanificadorTab() {
               <div style={{ marginTop: "6px" }}>
                 {s.items.map((i, k) => {
                   const clave = i.codigo || i.tipo + k;
-                  const movible = i.tipo === "practica" || ((i.tipo === "nucleo" || i.tipo === "enfasis") && i.codigo);
+                  const movible = i.tipo === "practica" || i.tipo === "prepractica" || ((i.tipo === "nucleo" || i.tipo === "enfasis") && i.codigo);
                   return (
                   <div key={clave} style={{ fontSize: "12px", padding: "3px 0 3px 8px", marginTop: "2px", borderLeft: `3px solid ${COLOR_TIPO[i.tipo]}` }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>

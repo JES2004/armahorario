@@ -95,7 +95,10 @@ export function planificar(malla, estado, informe, opciones = {}) {
   // La prepráctica vence: solo sirve si quedó a `anticipacion` periodos o menos de la práctica
   const prepNumero = prepCurso ? numeroDe(prepCurso.periodo) : null;
   const prepVigente = i => !!prepCurso && cursados + i - prepNumero <= prep.anticipacion;
-  const minIndice = prepVigente(1) ? 1 : 2; // sin prepráctica vigente, la práctica va al menos un semestre después
+  // La prepráctica (0 créditos) también se puede fijar a mano: fijadas.prep = número real de semestre
+  const nPrep = Number(opciones.fijadas?.prep) - cursados;
+  const prepFija = !(nPrep >= 0) ? null : nPrep === 0 ? (cursos.some(c => c.estado === "en curso") ? { indice: 0 } : null) : nPrep <= maxSem ? { indice: nPrep } : null;
+  const minIndice = prepFija ? Math.max(1, prepFija.indice + 1) : prepVigente(1) ? 1 : 2; // sin prepráctica vigente, la práctica va al menos un semestre después
   let indiceElegido = planPractica && opciones.practica?.semestre ? opciones.practica.semestre - cursados : null;
   if (indiceElegido !== null && (indiceElegido < minIndice || indiceElegido > maxSem)) {
     avisos.push({ nivel: "aviso", texto: indiceElegido < 1
@@ -113,6 +116,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
   const aActual = item => { actual.items.push(item); actual.extra += item.creditos; if (item.codigo) actualCodigos.add(item.codigo); };
   const fijas = {};
   for (const [codigo, numero] of Object.entries(opciones.fijadas || {})) {
+    if (codigo === "prep") { if (!prepFija) avisos.push({ nivel: "aviso", texto: `Se ignoró el semestre elegido para la prepráctica: el semestre ${numero} no es válido.` }); continue; }
     const i = Number(numero) - cursados;
     if (i === 0 && hayActual) {
       const m = estado.faltantes.find(x => x.codigo === codigo);
@@ -273,7 +277,11 @@ export function planificar(malla, estado, informe, opciones = {}) {
     if (b.tipo === "practica") {
       const i = indiceDe(mejor);
       indicePractica = i;
-      if (!prepVigente(i)) {
+      if (prepFija) {
+        const it = { tipo: "prepractica", nombre: prep.nombre, creditos: prep.creditos, fijada: true };
+        if (prepFija.indice === 0) actual.items.push(it);
+        else { while (sems.length < prepFija.indice) nuevoSemestre(); sems[prepFija.indice - 1].items.push(it); }
+      } else if (!prepVigente(i)) {
         sems[i - 2].items.push({ tipo: "prepractica", nombre: prep.nombre, creditos: prep.creditos });
         if (prepCurso) avisos.push({ nivel: "aviso", texto: `La ${prep.nombre} del semestre ${prepNumero} vence: quedaría ${cursados + i - prepNumero} periodos antes de la práctica y el máximo es ${prep.anticipacion}. Se planifica de nuevo en el semestre ${cursados + i - 1}.` });
       }
@@ -352,6 +360,11 @@ export function planificar(malla, estado, informe, opciones = {}) {
 
   // Lo que exige la práctica debe ir en un semestre posterior
   const numPractica = semestres.find(s => s.items.some(i => i.tipo === "practica"))?.numero;
+  const numPrep = semestres.find(s => s.items.some(i => i.tipo === "prepractica"))?.numero ?? (actual.items.some(i => i.tipo === "prepractica") ? cursados : undefined);
+  if (numPractica && numPrep !== undefined) {
+    if (numPrep >= numPractica) avisos.push({ nivel: "error", texto: `La ${prep.nombre} (semestre ${numPrep}) debe ir antes de la práctica (semestre ${numPractica}).` });
+    else if (numPractica - numPrep > prep.anticipacion) avisos.push({ nivel: "error", texto: `La ${prep.nombre} del semestre ${numPrep} vence: la práctica del semestre ${numPractica} queda a más de ${prep.anticipacion} periodos.` });
+  }
   if (numPractica) for (const c of despues) {
     const n = semestres.find(s => s.items.some(i => i.codigo === c))?.numero;
     if (n && n <= numPractica) avisos.push({ nivel: "error", texto: `«${nombreDe(c)}» está en el semestre ${n} y debe ir después de la práctica (semestre ${numPractica}).` });

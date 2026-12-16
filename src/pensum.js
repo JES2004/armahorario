@@ -117,7 +117,7 @@ export function construirNodos({ malla, plan, reglas, tablero = {}, sustitucione
       agregar({ key: "practica", codigo: rp.codigo, nombre: i.nombre, creditos: i.creditos, cat: "electivas", requisitos: reqDe(malla.practica), estado: "plan",
         numero: i.numero, movible: "plan", item: { tipo: "practica" }, fijada: i.fijada });
     if (i.tipo === "prepractica" && !nodos.some(n => n.key === "prep"))
-      agregar({ key: "prep", codigo: "", nombre: i.nombre, creditos: 0, cat: "electivas", estado: "plan", numero: i.numero, movible: null });
+      agregar({ key: "prep", codigo: "", nombre: i.nombre, creditos: 0, cat: "electivas", estado: "plan", numero: i.numero, movible: "plan", item: { tipo: "prepractica" }, fijada: i.fijada });
     // Bloques generados por el plan sin materia concreta
     if (!i.codigo && !i.propio && ["electivas", "complementarias", "enfasis"].includes(i.tipo))
       agregar({ key: `g:${i.tipo}:${i.numero}`, codigo: "", nombre: `${CATEGORIAS[i.tipo].nombre} por definir`, creditos: i.creditos, cat: i.tipo, estado: "plan", numero: i.numero, movible: null, generico: true });
