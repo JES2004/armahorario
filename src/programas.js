@@ -12,6 +12,8 @@ export const REGLAS_BASE = {
   periodosSemestre: ["Pri", "Ter"],
   // Materias que exigen haber cursado la práctica antes (códigos de la malla)
   despuesDePractica: [],
+  // Requisitos que la malla no trae: { códigoDeLaMateria: [códigos que debe haber aprobado antes] }
+  requisitosExtra: {},
   practica: {
     patron: /pr[aá]ctica profesional/i,
     // La prepráctica no tiene créditos y se ve hasta `anticipacion` periodos antes de la práctica
@@ -44,7 +46,7 @@ export const CLASIFICACION = {
 };
 
 export const PROGRAMAS = {
-  mecatronica: { id: "mecatronica", nombre: "Ingeniería Mecatrónica", reglas: { practica: { codigo: "034755" }, despuesDePractica: ["032997"] } },
+  mecatronica: { id: "mecatronica", nombre: "Ingeniería Mecatrónica", reglas: { practica: { codigo: "034755" }, requisitosExtra: { "032997": ["035393"] } } },
 };
 
 // Reglas base con las del programa encima (la práctica se combina campo a campo)

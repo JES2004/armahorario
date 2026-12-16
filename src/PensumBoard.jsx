@@ -63,11 +63,15 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
   const agregarBloque = e => {
     e.preventDefault();
     const creditos = Math.round(Number(form.creditos)), semestre = Number(form.semestre);
+    const codigo = form.codigo.trim();
+    if (!/^\d{4,8}$/.test(codigo)) return setAviso("El código (id) es obligatorio y debe tener solo números, de 4 a 8 dígitos.");
+    const id6 = codigo.padStart(6, "0");
+    if (bloques.some(b => b.codigo === id6) || nodos.some(n => n.codigo === id6 && !n.propio)) return setAviso(`El código ${id6} ya existe en el pensum o en otro bloque.`);
     if (!form.nombre.trim()) return setAviso("Escriba el nombre del bloque.");
     if (!(creditos >= 1 && creditos <= 12)) return setAviso("Los créditos deben estar entre 1 y 12.");
     if (!(semestre > cursados)) return setAviso(`El semestre debe ser el ${cursados + 1} o posterior.`);
     setAviso("");
-    onBloques([...bloques, { id: Date.now().toString(36), tipo: form.tipo, codigo: form.codigo.trim(), nombre: form.nombre.trim(), creditos, semestre }]);
+    onBloques([...bloques, { id: Date.now().toString(36), tipo: form.tipo, codigo: id6, nombre: form.nombre.trim(), creditos, semestre }]);
     setForm(f => ({ ...f, codigo: "", nombre: "" }));
   };
 
@@ -234,8 +238,8 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
             <option value="electivas">Electiva</option><option value="complementarias">Complementaria</option>
           </select>
         </label>
-        <label style={etiqueta}>Código
-          <input value={form.codigo} onChange={e => setForm({ ...form, codigo: e.target.value })} inputMode="numeric" maxLength={10} placeholder="Opcional" style={{ ...campo, width: "90px" }} />
+        <label style={etiqueta}>Código (id)
+          <input required value={form.codigo} onChange={e => setForm({ ...form, codigo: e.target.value })} inputMode="numeric" maxLength={8} placeholder="Ej. 034755" style={{ ...campo, width: "90px" }} />
         </label>
         <label style={etiqueta}>Nombre
           <input value={form.nombre} onChange={e => setForm({ ...form, nombre: e.target.value })} maxLength={60} style={{ ...campo, width: "190px" }} />

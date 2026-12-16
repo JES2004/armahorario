@@ -156,13 +156,20 @@ export default function PlanificadorTab() {
     enfasis: enfasisPropias, fijadas: pref.fijadas || {}, cursados: pref.cursados || "", bloques: bloquesProp,
   }), [pref.tope, pref.esperado, pref.practica, pref.practicaSemestre, enfasisPropias, pref.fijadas, pref.cursados, bloquesProp]);
 
+  // La malla con los requisitos extra del programa (por ejemplo Sentido de mi práctica antes de Proyecto Social)
+  const mallaPlan = useMemo(() => {
+    const extra = reglas.requisitosExtra || {};
+    if (!malla || !Object.keys(extra).length) return malla;
+    return { ...malla, materias: malla.materias.map(m => (extra[m.codigo] ? { ...m, requisitos: [...new Set([...(m.requisitos || []), ...extra[m.codigo]])] } : m)) };
+  }, [malla, reglas]);
+
   const { estado, plan, error } = useMemo(() => {
-    if (!malla || !informe) return {};
+    if (!mallaPlan || !informe) return {};
     try {
-      const estado = estadoDeMalla(malla, informeUsado);
-      return { estado, plan: planificar(malla, estado, informeUsado, opcionesDe(ajustes)) };
+      const estado = estadoDeMalla(mallaPlan, informeUsado);
+      return { estado, plan: planificar(mallaPlan, estado, informeUsado, opcionesDe(ajustes)) };
     } catch (e) { return { error: e.message }; }
-  }, [malla, informe, informeUsado, ajustes]);
+  }, [mallaPlan, informe, informeUsado, ajustes]);
 
   // Escenarios guardados: cada uno se recalcula con el informe actual para poder compararlos
   const escenarios = useMemo(() => (pref.escenarios || []).filter(e => e.programa === pref.programa), [pref.escenarios, pref.programa]);
@@ -170,10 +177,10 @@ export default function PlanificadorTab() {
     if (!malla || !informe || !estado || !plan) return [];
     const filas = [{ id: "actual", nombre: "Plan actual", plan }];
     for (const e of escenarios) {
-      try { filas.push({ id: e.id, nombre: e.nombre, plan: planificar(malla, estado, informeUsado, opcionesDe(e.ajustes)) }); } catch { /* escenario que ya no aplica */ }
+      try { filas.push({ id: e.id, nombre: e.nombre, plan: planificar(mallaPlan, estado, informeUsado, opcionesDe(e.ajustes)) }); } catch { /* escenario que ya no aplica */ }
     }
     return filas;
-  }, [malla, informe, informeUsado, estado, plan, escenarios]);
+  }, [mallaPlan, informe, informeUsado, estado, plan, escenarios]);
 
   const fijarItem = (item, valor) => {
     setMoviendo(null);
@@ -472,7 +479,7 @@ export default function PlanificadorTab() {
 
         <div style={caja}>
           <h3 style={titulo}>Pensum en bloques</h3>
-          <PensumBoard malla={malla} plan={plan} reglas={reglas} tablero={tableroProg} sustituciones={sustProg} bloques={bloquesProp} ocultas={ocultasProg} onOcultas={l => porPrograma("ocultas", () => l)}
+          <PensumBoard malla={mallaPlan} plan={plan} reglas={reglas} tablero={tableroProg} sustituciones={sustProg} bloques={bloquesProp} ocultas={ocultasProg} onOcultas={l => porPrograma("ocultas", () => l)}
             onFijar={fijarItem} onTablero={moverCursada} onBloques={l => porPrograma("bloques", () => l)} onSustituir={sustituir} onRestablecer={() => porPrograma("tablero", () => ({}))} />
         </div>
 
