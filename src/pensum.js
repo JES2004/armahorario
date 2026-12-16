@@ -145,3 +145,11 @@ export function construirNodos({ malla, plan, reglas, tablero = {}, sustitucione
   const sinColor = [...new Set(nodos.filter(n => n.cat === "otra" && n.linea).map(n => n.linea))];
   return { nodos, aristas, columnas: maximo + 1, presentes, sinColor, cursados };
 }
+
+// Orden dentro de un semestre: líneas agrupadas (matemáticas, físicas...), alfabético por nombre en cada una y las de 0 créditos al final
+export const ORDEN_CAT = ["mat", "fis", "prog", "elec", "prod", "inst", "final", "enfasis", "electivas", "complementarias", "otra"];
+export const ordenColumna = (x, y) => (x.creditos === 0) - (y.creditos === 0) || ORDEN_CAT.indexOf(x.cat) - ORDEN_CAT.indexOf(y.cat) || (x.nombre || "").localeCompare(y.nombre || "", "es", { sensitivity: "base" });
+
+// Categoría de un ítem del plan (materia del núcleo, énfasis, práctica, bloques...)
+export const catDeItem = i => (i.tipo === "nucleo" ? categoriaDe(i) : i.tipo === "enfasis" ? "enfasis" : i.tipo === "complementarias" ? "complementarias" : "electivas");
+export const ordenarItems = items => items.map(i => ({ ...i, cat: catDeItem(i) })).sort(ordenColumna);

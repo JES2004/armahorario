@@ -3,7 +3,7 @@ import { fetchMalla, leerInforme, LS_KEYS, loadLS, saveLS, normalizeText } from 
 import { estadoDeMalla } from "./informe.js";
 import { planificar, opcionesTope, etiquetaTope } from "./planificador.js";
 import { PROGRAMAS, reglasDe } from "./programas.js";
-import { aplicarAlternativas } from "./pensum.js";
+import { aplicarAlternativas, ordenarItems } from "./pensum.js";
 import PensumBoard from "./PensumBoard.jsx";
 import KeyModal from "./KeyModal.jsx";
 import EscenariosPlan from "./EscenariosPlan.jsx";
@@ -450,7 +450,7 @@ export default function PlanificadorTab() {
                 <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{estado.enCurso.reduce((s, m) => s + m.creditos, 0) + (plan.actual?.extra || 0)} cr</span>
               </div>
               {estado.enCurso.map(m => <div key={m.codigo} style={{ fontSize: "12px", padding: "2px 0" }}>{m.nombre} <span style={{ color: "var(--text-tertiary)" }}>· {m.creditos} cr</span></div>)}
-              {plan.actual?.items.map((i, k) => {
+              {plan.actual && ordenarItems(plan.actual.items).map((i, k) => {
                 const clave = "actual" + (i.codigo || k);
                 return (
                   <div key={clave} style={{ fontSize: "12px", padding: "3px 0 3px 8px", marginTop: "3px", borderLeft: `3px solid ${COLOR_TIPO[i.tipo]}` }}>
@@ -491,7 +491,7 @@ export default function PlanificadorTab() {
                 </div>
               )}
               <div style={{ marginTop: "6px" }}>
-                {s.items.map((i, k) => {
+                {ordenarItems(s.items).map((i, k) => {
                   const clave = i.codigo || i.tipo + k;
                   const movible = i.tipo === "practica" || i.tipo === "prepractica" || ((i.tipo === "nucleo" || i.tipo === "enfasis") && i.codigo);
                   return (

@@ -1,13 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CATEGORIAS, TEXTO_BLOQUE, construirNodos } from "./pensum.js";
+import { CATEGORIAS, TEXTO_BLOQUE, construirNodos, ordenColumna } from "./pensum.js";
 import { GRUPOS_INSTITUCIONALES } from "./programas.js";
 
 const botonMini = { background: "transparent", border: "1px solid var(--border-strong)", borderRadius: "5px", color: "var(--text-secondary)", cursor: "pointer", fontSize: "11px", lineHeight: 1, padding: "3px 6px", fontFamily: "inherit" };
 const campo = { padding: "6px 7px", borderRadius: "7px", border: "1px solid var(--border-default)", background: "var(--bg-input)", color: "inherit", fontFamily: "inherit", fontSize: "12px" };
 const etiqueta = { display: "flex", flexDirection: "column", gap: "3px", fontSize: "11px", color: "var(--text-secondary)" };
-// Orden dentro de una columna: líneas agrupadas (matemáticas, físicas...), alfabético por nombre en cada una y las de 0 créditos al final
-const ORDEN_CAT = ["mat", "fis", "prog", "elec", "prod", "inst", "final", "enfasis", "electivas", "complementarias", "otra"];
-const ordenColumna = (x, y) => (x.creditos === 0) - (y.creditos === 0) || ORDEN_CAT.indexOf(x.cat) - ORDEN_CAT.indexOf(y.cat) || x.nombre.localeCompare(y.nombre, "es", { sensitivity: "base" });
 const ANCHO = 156, HUECO = 28; // ancho del bloque y de la calle entre columnas, por donde bajan las flechas
 
 // Polilínea con esquinas redondeadas
