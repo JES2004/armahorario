@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchMalla, leerInforme, LS_KEYS, loadLS, saveLS, normalizeText } from "./utils.js";
 import { estadoDeMalla } from "./informe.js";
 import { planificar, opcionesTope, etiquetaTope } from "./planificador.js";
-import { PROGRAMAS } from "./programas.js";
+import { PROGRAMAS, reglasDe } from "./programas.js";
+import { aplicarAlternativas } from "./pensum.js";
+import PensumBoard from "./PensumBoard.jsx";
 import KeyModal from "./KeyModal.jsx";
 
 const LISTA_PROGRAMAS = Object.values(PROGRAMAS);
@@ -37,7 +39,7 @@ const numeroValido = v => { const n = Number(String(v).replace(",", ".")); retur
 const opcionesDe = a => ({
   tope: a.tope, promedioEsperado: numeroValido(a.esperado),
   practica: { incluir: a.practica !== false, semestre: Number(a.practicaSemestre) || null },
-  enfasis: a.enfasis || [], fijadas: a.fijadas || {}, semestresCursados: Number(a.cursados) || undefined,
+  enfasis: a.enfasis || [], fijadas: a.fijadas || {}, bloquesPropios: a.bloques || [], semestresCursados: Number(a.cursados) || undefined,
 });
 
 const Aviso = ({ nivel, children }) => (
@@ -85,7 +87,7 @@ const Leyenda = ({ items }) => (
 const LEYENDA_AVANCE = [[AVANCE.aprobado, "Aprobados"], [AVANCE.enCurso, "En curso"], [AVANCE.plan, "En el plan"], [AVANCE.falta, "Sin cubrir"]];
 
 export default function PlanificadorTab() {
-  const [pref, setPref] = useState(() => ({ programa: LISTA_PROGRAMAS[0].id, tope: 20, esperado: "", practica: true, practicaSemestre: "", enfasis: {}, fijadas: {}, cursados: "", escenarios: [], ...loadLS(LS_KEYS.planificador, {}) }));
+  const [pref, setPref] = useState(() => ({ programa: LISTA_PROGRAMAS[0].id, tope: 20, esperado: "", practica: true, practicaSemestre: "", enfasis: {}, fijadas: {}, cursados: "", escenarios: [], bloques: {}, tablero: {}, sustituciones: {}, ...loadLS(LS_KEYS.planificador, {}) }));
   const [malla, setMalla] = useState(() => memoria.mallas[pref.programa] || null);
   const [informe, setInforme] = useState(() => memoria.informe);
   const [mensaje, setMensaje] = useState(null);
@@ -142,18 +144,24 @@ export default function PlanificadorTab() {
   const olvidarInforme = () => { memoria.informe = null; setInforme(null); };
 
   const enfasisPropias = useMemo(() => pref.enfasis?.[pref.programa] || [], [pref.enfasis, pref.programa]);
+  const reglas = useMemo(() => reglasDe(pref.programa), [pref.programa]);
+  const bloquesProp = useMemo(() => pref.bloques?.[pref.programa] || [], [pref.bloques, pref.programa]);
+  const tableroProg = useMemo(() => pref.tablero?.[pref.programa] || {}, [pref.tablero, pref.programa]);
+  const sustProg = useMemo(() => pref.sustituciones?.[pref.programa] || {}, [pref.sustituciones, pref.programa]);
+  // Si el informe trae una alternativa institucional, cuenta como la materia de la malla que reemplaza
+  const informeUsado = useMemo(() => (informe && malla ? aplicarAlternativas(malla, informe) : informe), [informe, malla]);
   const ajustes = useMemo(() => ({
     tope: pref.tope, esperado: pref.esperado, practica: pref.practica !== false, practicaSemestre: pref.practicaSemestre,
-    enfasis: enfasisPropias, fijadas: pref.fijadas || {}, cursados: pref.cursados || "",
-  }), [pref.tope, pref.esperado, pref.practica, pref.practicaSemestre, enfasisPropias, pref.fijadas, pref.cursados]);
+    enfasis: enfasisPropias, fijadas: pref.fijadas || {}, cursados: pref.cursados || "", bloques: bloquesProp,
+  }), [pref.tope, pref.esperado, pref.practica, pref.practicaSemestre, enfasisPropias, pref.fijadas, pref.cursados, bloquesProp]);
 
   const { estado, plan, error } = useMemo(() => {
     if (!malla || !informe) return {};
     try {
-      const estado = estadoDeMalla(malla, informe);
-      return { estado, plan: planificar(malla, estado, informe, opcionesDe(ajustes)) };
+      const estado = estadoDeMalla(malla, informeUsado);
+      return { estado, plan: planificar(malla, estado, informeUsado, opcionesDe(ajustes)) };
     } catch (e) { return { error: e.message }; }
-  }, [malla, informe, ajustes]);
+  }, [malla, informe, informeUsado, ajustes]);
 
   // Escenarios guardados: cada uno se recalcula con el informe actual para poder compararlos
   const escenarios = useMemo(() => (pref.escenarios || []).filter(e => e.programa === pref.programa), [pref.escenarios, pref.programa]);
@@ -161,10 +169,10 @@ export default function PlanificadorTab() {
     if (!malla || !informe || !estado || !plan) return [];
     const filas = [{ id: "actual", nombre: "Plan actual", plan }];
     for (const e of escenarios) {
-      try { filas.push({ id: e.id, nombre: e.nombre, plan: planificar(malla, estado, informe, opcionesDe(e.ajustes)) }); } catch { /* escenario que ya no aplica */ }
+      try { filas.push({ id: e.id, nombre: e.nombre, plan: planificar(malla, estado, informeUsado, opcionesDe(e.ajustes)) }); } catch { /* escenario que ya no aplica */ }
     }
     return filas;
-  }, [malla, informe, estado, plan, escenarios]);
+  }, [malla, informe, informeUsado, estado, plan, escenarios]);
 
   const fijarItem = (item, valor) => {
     setMoviendo(null);
@@ -183,8 +191,13 @@ export default function PlanificadorTab() {
   const cargarEscenario = a => setPref(p => ({
     ...p, tope: a.tope, esperado: a.esperado, practica: a.practica, practicaSemestre: a.practicaSemestre,
     fijadas: a.fijadas || {}, cursados: a.cursados || "", enfasis: { ...p.enfasis, [p.programa]: a.enfasis || [] },
+    bloques: { ...p.bloques, [p.programa]: a.bloques || [] },
   }));
   const borrarEscenario = id => setPref(p => ({ ...p, escenarios: (p.escenarios || []).filter(e => e.id !== id) }));
+  // Posiciones de las materias ya cursadas (solo vista), bloques propios y alternativas institucionales
+  const porPrograma = (campo, valor) => setPref(p => ({ ...p, [campo]: { ...p[campo], [p.programa]: valor(p[campo]?.[p.programa]) } }));
+  const moverCursada = (key, numero) => porPrograma("tablero", t => { const n = { ...(t || {}) }; if (numero === null) delete n[key]; else n[key] = numero; return n; });
+  const sustituir = (codigo, alt) => porPrograma("sustituciones", t => { const n = { ...(t || {}) }; if (alt) n[codigo] = alt; else delete n[codigo]; return n; });
   const cambiosManuales = Object.keys(pref.fijadas || {}).length;
 
   const alternarEnfasis = codigo => setPref(p => {
@@ -454,6 +467,12 @@ export default function PlanificadorTab() {
               En curso, que se asumen aprobadas al terminar el periodo: {estado.enCurso.map(m => m.nombre).join(", ")}.
             </p>
           )}
+        </div>
+
+        <div style={caja}>
+          <h3 style={titulo}>Pensum en bloques</h3>
+          <PensumBoard malla={malla} plan={plan} reglas={reglas} tablero={tableroProg} sustituciones={sustProg} bloques={bloquesProp}
+            onFijar={fijarItem} onTablero={moverCursada} onBloques={l => porPrograma("bloques", () => l)} onSustituir={sustituir} onRestablecer={() => porPrograma("tablero", () => ({}))} />
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "space-between" }}>

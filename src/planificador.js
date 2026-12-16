@@ -245,7 +245,13 @@ export function planificar(malla, estado, informe, opciones = {}) {
   // 2) Componentes flexibles: práctica, énfasis concretos y bloques de créditos
   const faltan = nombre => estado.componentes.find(c => c.nombre === nombre)?.faltan ?? 0;
   const bloques = [];
-  let electivas = faltan("electivas");
+  // Bloques de electivas y complementarias que el estudiante definió (con id, nombre y créditos): reducen lo que falta
+  const propios = (opciones.bloquesPropios || []).filter(b => b && (b.tipo === "electivas" || b.tipo === "complementarias") && Number(b.creditos) > 0 && b.nombre);
+  const aportan = t => suma(propios.filter(b => b.tipo === t), b => Number(b.creditos));
+  const faltaFlex = t => Math.max(0, faltan(t) - aportan(t));
+  for (const t of ["electivas", "complementarias"]) if (aportan(t) > faltan(t))
+    avisos.push({ nivel: "aviso", texto: `Los bloques propios de ${t} suman ${aportan(t)} créditos y solo faltan ${faltan(t)}.` });
+  let electivas = faltaFlex("electivas");
   if (planPractica) {
     const p = malla.practica;
     bloques.push({ tipo: "practica", nombre: p.nombre, creditos: p.creditos, requisitos: p.requisitos || [], minIndice });
@@ -275,7 +281,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
     avisos.push({ nivel: "aviso", texto: `Faltan ${creditosEnfasisSueltos} créditos de énfasis por elegir; se reservan como bloque sin materia concreta.` });
     bloques.push({ tipo: "enfasis", creditos: creditosEnfasisSueltos });
   }
-  for (const [tipo, pendiente] of [["complementarias", faltan("complementarias")], ["electivas", electivas]])
+  for (const [tipo, pendiente] of [["complementarias", faltaFlex("complementarias")], ["electivas", electivas]])
     for (let n = pendiente; n > 0; n -= reglas.bloques[tipo]) bloques.push({ tipo, creditos: Math.min(reglas.bloques[tipo], n) });
 
   const indiceDe = s => sems.indexOf(s) + 1;
@@ -283,6 +289,14 @@ export function planificar(malla, estado, informe, opciones = {}) {
     && indiceDe(s) >= (b.minIndice || 1)
     && (b.requisitos || []).every(r => cumple(r, s.hechas))
     && (!b.curso || requisitosOk(b.curso, s.hechas, s.creditosInicio));
+
+  for (const b of propios) {
+    const i = Number(b.semestre) - cursados;
+    if (!(i >= 1 && i <= maxSem)) { avisos.push({ nivel: "aviso", texto: `Se ignoró el bloque «${b.nombre}»: el semestre ${b.semestre} no es válido.` }); continue; }
+    while (sems.length < i) nuevoSemestre();
+    sems[i - 1].items.push({ tipo: b.tipo, codigo: b.codigo || undefined, nombre: b.nombre, creditos: Number(b.creditos), fijada: true, propio: b.id });
+    sems[i - 1].carga += Number(b.creditos);
+  }
 
   for (const b of bloques) {
     // Énfasis fijado a mano: va al semestre pedido aunque no cumpla requisitos (se avisa al final)
@@ -322,7 +336,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
   const semestres = sems.map((s, i) => {
     const items = [];
     for (const it of s.items) {
-      const previo = !it.codigo && it.tipo !== "practica" && it.tipo !== "prepractica" && items.find(x => x.tipo === it.tipo && !x.codigo);
+      const previo = !it.codigo && !it.propio && it.tipo !== "practica" && it.tipo !== "prepractica" && items.find(x => x.tipo === it.tipo && !x.codigo);
       if (previo) previo.creditos += it.creditos; else items.push({ ...it });
     }
     items.sort((a, b) => ORDEN_TIPO[a.tipo] - ORDEN_TIPO[b.tipo]);
@@ -383,6 +397,9 @@ export function planificar(malla, estado, informe, opciones = {}) {
 
   return {
     semestres, sinPlan, avisos, repeticiones,
+    // Todos los intentos del informe con el número de semestre en que se cursaron (para el pensum en bloques)
+    tomadas: cursos.map(c => ({ codigo: c.codigo, nombre: c.nombre, creditos: c.creditos, estado: c.estado, nota: c.nota, periodo: c.periodo,
+      componente: c.componente, alterno: c.alterno, numero: partesPeriodo(c.periodo) ? Math.max(1, numeroDe(c.periodo)) : null })),
     enfasis: {
       necesarias, creditos: reglas.creditosEnfasis, elegidas: lista.map(e => e.codigo),
       disponibles: candidatos.map(e => ({ codigo: e.codigo, nombre: e.nombre, creditos: credE(e), cumple: requisitosOk(e, hechasBase, credBase) })),

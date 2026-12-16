@@ -1,0 +1,215 @@
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CATEGORIAS, TEXTO_BLOQUE, construirNodos } from "./pensum.js";
+import { GRUPOS_INSTITUCIONALES } from "./programas.js";
+
+const botonMini = { background: "transparent", border: "1px solid var(--border-strong)", borderRadius: "5px", color: "var(--text-secondary)", cursor: "pointer", fontSize: "11px", lineHeight: 1, padding: "3px 6px", fontFamily: "inherit" };
+const campo = { padding: "6px 7px", borderRadius: "7px", border: "1px solid var(--border-default)", background: "var(--bg-input)", color: "inherit", fontFamily: "inherit", fontSize: "12px" };
+const etiqueta = { display: "flex", flexDirection: "column", gap: "3px", fontSize: "11px", color: "var(--text-secondary)" };
+const ANCHO = 156;
+const ESTADOS = { aprobada: "Aprobada", curso: "En curso", plan: "En el plan", sinubicar: "Sin ubicar" };
+
+// Pensum en bloques: una columna por semestre, flechas de prerrequisito y arrastre (o toque y «Mover aquí») para reubicar.
+export default function PensumBoard({ malla, plan, reglas, tablero, sustituciones, bloques, onFijar, onTablero, onBloques, onSustituir, onRestablecer }) {
+  const datos = useMemo(() => construirNodos({ malla, plan, reglas, tablero, sustituciones, bloques }), [malla, plan, reglas, tablero, sustituciones, bloques]);
+  const { nodos, aristas, columnas, presentes, sinColor, cursados } = datos;
+  const [sel, setSel] = useState(null);
+  const [hover, setHover] = useState(null);
+  const [flechas, setFlechas] = useState([]);
+  const [modoFlechas, setModoFlechas] = useState("todas");
+  const [aviso, setAviso] = useState("");
+  const [form, setForm] = useState({ tipo: "electivas", codigo: "", nombre: "", creditos: "3", semestre: String(plan.resumen.primerSemestre) });
+  const refs = useRef({});
+  const interior = useRef(null);
+  const selNodo = nodos.find(n => n.key === sel);
+  const foco = hover || sel;
+
+  const mover = (nodo, numero) => {
+    setAviso("");
+    if (nodo.numero === numero) return;
+    if (nodo.movible === "tablero") {
+      if (numero > cursados) return setAviso("Una materia ya cursada solo puede ir a un semestre cursado o en curso.");
+      return onTablero(nodo.key, numero === nodo.numeroOriginal ? null : numero);
+    }
+    if (numero <= cursados) return setAviso(`Lo pendiente solo puede ir a un semestre futuro, desde el ${cursados + 1}.`);
+    if (nodo.movible === "plan") return onFijar(nodo.item, String(numero));
+    if (nodo.movible === "bloque") return onBloques(bloques.map(b => (b.id === nodo.id ? { ...b, semestre: numero } : b)));
+  };
+  const soltar = (e, numero) => {
+    e.preventDefault();
+    const nodo = nodos.find(n => n.key === e.dataTransfer.getData("text/plain"));
+    if (nodo) mover(nodo, numero);
+  };
+  const agregarBloque = e => {
+    e.preventDefault();
+    const creditos = Math.round(Number(form.creditos)), semestre = Number(form.semestre);
+    if (!form.nombre.trim()) return setAviso("Escriba el nombre del bloque.");
+    if (!(creditos >= 1 && creditos <= 12)) return setAviso("Los créditos deben estar entre 1 y 12.");
+    if (!(semestre > cursados)) return setAviso(`El semestre debe ser el ${cursados + 1} o posterior.`);
+    setAviso("");
+    onBloques([...bloques, { id: Date.now().toString(36), tipo: form.tipo, codigo: form.codigo.trim(), nombre: form.nombre.trim(), creditos, semestre }]);
+    setForm(f => ({ ...f, codigo: "", nombre: "" }));
+  };
+
+  // Posición de las flechas: se miden los bloques ya dibujados
+  useLayoutEffect(() => {
+    const el = interior.current;
+    if (!el) return undefined;
+    const calcular = () => {
+      const base = el.getBoundingClientRect(), pos = {};
+      for (const [k, nodo] of Object.entries(refs.current)) if (nodo) {
+        const r = nodo.getBoundingClientRect();
+        pos[k] = { izq: r.left - base.left, der: r.right - base.left, y: r.top - base.top + r.height / 2 };
+      }
+      const salida = [];
+      for (const a of aristas) {
+        const o = pos[a.desde], d = pos[a.hacia];
+        if (!o || !d) continue;
+        const dx = Math.max(30, Math.abs(d.izq - o.der) / 2);
+        salida.push({ ...a, trazo: `M${o.der},${o.y} C${o.der + dx},${o.y} ${d.izq - dx},${d.y} ${d.izq},${d.y}` });
+      }
+      setFlechas(prev => (JSON.stringify(prev) === JSON.stringify(salida) ? prev : salida));
+    };
+    calcular();
+    const ro = new ResizeObserver(calcular);
+    ro.observe(el);
+    window.addEventListener("resize", calcular);
+    return () => { ro.disconnect(); window.removeEventListener("resize", calcular); };
+  }, [aristas, nodos]);
+
+  const visibles = flechas.filter(f => modoFlechas === "todas" || (modoFlechas === "foco" && foco && (f.desde === foco || f.hacia === foco)));
+  const columnasLista = Array.from({ length: columnas }, (_, i) => i + 1);
+  const sinUbicar = nodos.filter(n => n.numero === null);
+  const alternativas = selNodo?.grupo && selNodo.estado !== "aprobada" && selNodo.estado !== "curso" ? GRUPOS_INSTITUCIONALES.find(g => g.id === selNodo.grupo) : null;
+  const nombreCol = n => (n > cursados ? "Plan" : n === cursados && plan.academico.proyeccion[0]?.enCurso ? "En curso" : "Cursado");
+
+  return (
+    <div>
+      <p style={{ margin: "0 0 8px", fontSize: "11px", lineHeight: 1.6, color: "var(--text-tertiary)" }}>
+        Arrastre un bloque a otro semestre, o tóquelo y use «Mover aquí». Las pendientes pasan al plan con 📌; las ya cursadas solo reorganizan la vista.
+        Una flecha roja indica que el prerrequisito queda en el mismo semestre o después.
+      </p>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px", marginBottom: "8px", fontSize: "10px", color: "var(--text-secondary)" }}>
+        {presentes.map(c => (
+          <span key={c} style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+            <span style={{ width: "11px", height: "11px", borderRadius: "3px", background: CATEGORIAS[c].fondo, border: `1px solid ${CATEGORIAS[c].borde}` }} />{CATEGORIAS[c].nombre}
+          </span>
+        ))}
+        <label style={{ ...etiqueta, flexDirection: "row", alignItems: "center", gap: "5px", marginLeft: "auto" }}>Flechas
+          <select value={modoFlechas} onChange={e => setModoFlechas(e.target.value)} style={{ ...campo, padding: "3px 5px", fontSize: "11px" }}>
+            <option value="todas">Todas</option><option value="foco">Solo de la materia elegida</option><option value="ninguna">Ocultas</option>
+          </select>
+        </label>
+        <button type="button" style={botonMini} onClick={onRestablecer}>Restablecer vista de cursadas</button>
+      </div>
+      {sinColor.length > 0 && <p style={{ margin: "0 0 8px", fontSize: "10px", color: "var(--text-tertiary)" }}>Líneas sin color asignado: {sinColor.join(", ")}.</p>}
+      {aviso && <p role="alert" style={{ margin: "0 0 8px", padding: "6px 9px", borderRadius: "7px", fontSize: "12px", color: "var(--amber)", background: "var(--amber-bg-3)", border: "1px solid var(--amber-44)" }}>{aviso}</p>}
+
+      {selNodo && (
+        <div style={{ margin: "0 0 8px", padding: "8px 10px", borderRadius: "8px", fontSize: "12px", lineHeight: 1.6, background: "var(--bg-inset)", border: "1px solid var(--border-default)" }}>
+          <strong>{selNodo.nombre}</strong> {selNodo.codigo && <span style={{ color: "var(--text-tertiary)" }}>· {selNodo.codigo}</span>} · {selNodo.creditos} cr · {ESTADOS[selNodo.estado]}
+          {selNodo.numero !== null && <> · Semestre {selNodo.numero}</>}
+          {selNodo.motivo && <div style={{ color: "var(--red)" }}>{selNodo.motivo}</div>}
+          {selNodo.creditosMinimos > 0 && <div>Requiere {selNodo.creditosMinimos} créditos aprobados.</div>}
+          {selNodo.movible && <div style={{ color: "var(--text-secondary)" }}>Elija «Mover aquí» en el semestre destino.</div>}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "4px", alignItems: "center" }}>
+            {alternativas && (
+              <label style={{ ...etiqueta, flexDirection: "row", alignItems: "center", gap: "6px" }}>Cambiar por
+                <select value={selNodo.sustituida ? selNodo.codigo : selNodo.original} onChange={e => onSustituir(selNodo.original, e.target.value === selNodo.original ? "" : e.target.value)} style={{ ...campo, maxWidth: "260px" }}>
+                  {alternativas.alternativas.map(([c, n]) => <option key={c} value={c}>{c} · {n}</option>)}
+                </select>
+              </label>
+            )}
+            {selNodo.propio && <button type="button" style={botonMini} onClick={() => { setSel(null); onBloques(bloques.filter(b => b.id !== selNodo.id)); }}>Eliminar bloque</button>}
+            <button type="button" style={botonMini} onClick={() => setSel(null)}>Cerrar</button>
+          </div>
+        </div>
+      )}
+
+      <div style={{ overflowX: "auto", paddingBottom: "6px" }}>
+        <div ref={interior} style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${columnas}, minmax(${ANCHO}px, 1fr))`, gap: "8px", minWidth: `${columnas * (ANCHO + 8)}px` }}>
+          {columnasLista.map(n => {
+            const items = nodos.filter(x => x.numero === n);
+            const total = items.filter(x => x.estado !== "sinubicar").reduce((s, x) => s + x.creditos, 0);
+            const pasado = n <= cursados;
+            return (
+              <div key={n} onDragOver={e => e.preventDefault()} onDrop={e => soltar(e, n)}
+                style={{ minHeight: "120px", padding: "6px", borderRadius: "9px", background: pasado ? "var(--bg-surface)" : "var(--bg-inset)", border: `1px ${pasado ? "solid" : "dashed"} var(--border-default)` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "6px" }}>
+                  <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)" }}>Semestre {n}</span>
+                  <span style={{ fontSize: "10px", color: "var(--text-tertiary)" }}>{nombreCol(n)} · {total} cr</span>
+                </div>
+                {selNodo?.movible && selNodo.numero !== n && (
+                  <button type="button" style={{ ...botonMini, width: "100%", marginBottom: "6px", color: "var(--amber)", borderColor: "var(--amber-44)" }} onClick={() => { mover(selNodo, n); setSel(null); }}>Mover aquí</button>
+                )}
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                  {items.map(x => <Bloque key={x.key} x={x} sel={sel === x.key} resaltado={foco && (foco === x.key || flechas.some(f => (f.desde === foco && f.hacia === x.key) || (f.hacia === foco && f.desde === x.key)))}
+                    refs={refs} onSel={() => setSel(sel === x.key ? null : x.key)} onHover={setHover} />)}
+                </div>
+              </div>
+            );
+          })}
+          <svg aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: 2 }}>
+            <defs>
+              {[["n", "var(--text-tertiary)"], ["r", "var(--red)"], ["f", "var(--text-primary)"]].map(([id, color]) => (
+                <marker key={id} id={`ah-flecha-${id}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" style={{ fill: color }} /></marker>
+              ))}
+            </defs>
+            {visibles.map((f, i) => {
+              const activa = foco && (f.desde === foco || f.hacia === foco), tipo = f.malo ? "r" : activa ? "f" : "n";
+              return <path key={i} d={f.trazo} fill="none" markerEnd={`url(#ah-flecha-${tipo})`} strokeDasharray={f.alterno ? "4 3" : undefined}
+                style={{ stroke: f.malo ? "var(--red)" : activa ? "var(--text-primary)" : "var(--text-tertiary)", strokeWidth: activa ? 2 : 1.2, opacity: activa || f.malo ? 0.95 : 0.45 }} />;
+            })}
+          </svg>
+        </div>
+      </div>
+
+      {sinUbicar.length > 0 && (
+        <p style={{ margin: "8px 0 0", fontSize: "11px", color: "var(--red)" }}>Sin ubicar en el plan: {sinUbicar.map(n => n.nombre).join(", ")}. Toque una para ver el motivo.</p>
+      )}
+
+      <form onSubmit={agregarBloque} style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "flex-end", marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border-subtle)" }}>
+        <label style={etiqueta}>Bloque
+          <select value={form.tipo} onChange={e => setForm({ ...form, tipo: e.target.value })} style={campo}>
+            <option value="electivas">Electiva</option><option value="complementarias">Complementaria</option>
+          </select>
+        </label>
+        <label style={etiqueta}>Código
+          <input value={form.codigo} onChange={e => setForm({ ...form, codigo: e.target.value })} inputMode="numeric" maxLength={10} placeholder="Opcional" style={{ ...campo, width: "90px" }} />
+        </label>
+        <label style={etiqueta}>Nombre
+          <input value={form.nombre} onChange={e => setForm({ ...form, nombre: e.target.value })} maxLength={60} style={{ ...campo, width: "190px" }} />
+        </label>
+        <label style={etiqueta}>Créditos
+          <input type="number" min="1" max="12" value={form.creditos} onChange={e => setForm({ ...form, creditos: e.target.value })} style={{ ...campo, width: "70px" }} />
+        </label>
+        <label style={etiqueta}>Semestre
+          <input type="number" min={cursados + 1} max={cursados + 12} value={form.semestre} onChange={e => setForm({ ...form, semestre: e.target.value })} style={{ ...campo, width: "70px" }} />
+        </label>
+        <button type="submit" style={{ ...botonMini, padding: "8px 12px", color: "var(--amber)", borderColor: "var(--amber-44)" }}>Añadir bloque</button>
+      </form>
+    </div>
+  );
+}
+
+function Bloque({ x, sel, resaltado, refs, onSel, onHover }) {
+  const c = CATEGORIAS[x.cat] || CATEGORIAS.otra;
+  const estado = x.estado === "aprobada" ? "✓" : x.estado === "curso" ? "●" : x.fijada ? "📌" : "";
+  return (
+    <div ref={el => { refs.current[x.key] = el; }} tabIndex={0} role="button" aria-pressed={sel}
+      aria-label={`${x.nombre}, ${x.creditos} créditos, ${ESTADOS[x.estado]}`}
+      draggable={!!x.movible} onDragStart={e => { e.dataTransfer.setData("text/plain", x.key); e.dataTransfer.effectAllowed = "move"; }}
+      onClick={onSel} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSel(); } }}
+      onMouseEnter={() => onHover(x.key)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(x.key)} onBlur={() => onHover(null)}
+      style={{ position: "relative", zIndex: 1, padding: "5px 7px", borderRadius: "7px", fontSize: "11px", lineHeight: 1.3, cursor: x.movible ? "grab" : "pointer", color: TEXTO_BLOQUE,
+        background: c.fondo, border: `${x.generico || x.estado === "sinubicar" ? "1.5px dashed" : "1.5px solid"} ${x.estado === "sinubicar" ? "var(--red)" : c.borde}`,
+        outline: sel ? "2px solid var(--amber)" : resaltado ? "2px solid var(--text-primary)" : "none", outlineOffset: "1px",
+        opacity: x.estado === "aprobada" ? 0.78 : 1, boxShadow: x.estado === "curso" ? "inset 0 0 0 1.5px var(--blue)" : "none" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "4px", fontSize: "9px", opacity: 0.75, fontVariantNumeric: "tabular-nums" }}>
+        <span>{x.codigo || (x.generico ? "—" : "")}</span><span>{x.creditos} cr {estado}</span>
+      </div>
+      <div style={{ fontWeight: 700, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" }}>{x.nombre}</div>
+      {x.sustituida && <div style={{ fontSize: "9px", opacity: 0.7 }}>Alternativa</div>}
+    </div>
+  );
+}
