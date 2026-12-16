@@ -260,7 +260,7 @@ export default function PlanificadorTab() {
   ];
 
   // Semestres a los que se puede mover una materia: los del plan y uno más al final
-  const opcionesSemestre = plan ? Array.from({ length: plan.semestres.length + 1 }, (_, k) => plan.resumen.primerSemestre + k) : [];
+  const opcionesSemestre = plan ? Array.from({ length: plan.semestres.length + 1 + (plan.actual ? 1 : 0) }, (_, k) => plan.resumen.primerSemestre - (plan.actual ? 1 : 0) + k) : [];
 
   return (
     <div style={{ maxWidth: "1000px", margin: "0 auto" }}>
@@ -496,9 +496,29 @@ export default function PlanificadorTab() {
             <div style={{ ...caja, marginBottom: 0, borderStyle: "dashed" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: "6px", marginBottom: "6px" }}>
                 <strong style={{ fontSize: "13px" }}>En curso · Semestre {plan.resumen.cursados}</strong>
-                <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{estado.enCurso.reduce((s, m) => s + m.creditos, 0)} cr</span>
+                <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{estado.enCurso.reduce((s, m) => s + m.creditos, 0) + (plan.actual?.extra || 0)} cr</span>
               </div>
               {estado.enCurso.map(m => <div key={m.codigo} style={{ fontSize: "12px", padding: "2px 0" }}>{m.nombre} <span style={{ color: "var(--text-tertiary)" }}>· {m.creditos} cr</span></div>)}
+              {plan.actual?.items.map((i, k) => {
+                const clave = "actual" + (i.codigo || k);
+                return (
+                  <div key={clave} style={{ fontSize: "12px", padding: "3px 0 3px 8px", marginTop: "3px", borderLeft: `3px solid ${COLOR_TIPO[i.tipo]}` }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: "6px", alignItems: "center" }}>
+                      <span>{i.nombre} <span style={{ color: "var(--text-tertiary)" }}>· por inscribir</span></span>
+                      <span style={{ display: "inline-flex", gap: "6px", alignItems: "center", whiteSpace: "nowrap", color: "var(--text-tertiary)" }}>
+                        <span role="img" aria-label="Fijada a mano">📌</span>{i.creditos} cr
+                        {i.codigo && !i.propio && <button type="button" style={botonMini} title="Mover a otro semestre" aria-label={`Mover ${i.nombre} a otro semestre`} onClick={() => setMoviendo(moviendo === clave ? null : clave)}>⇄</button>}
+                      </span>
+                    </div>
+                    {moviendo === clave && (
+                      <select autoFocus aria-label={`Semestre de ${i.nombre}`} value={String(plan.actual.numero)} onChange={e => fijarItem(i, e.target.value)} style={{ ...campo, width: "100%", marginTop: "4px", fontSize: "11px" }}>
+                        <option value="">Automático</option>
+                        {opcionesSemestre.map(n => <option key={n} value={n}>Semestre {n}</option>)}
+                      </select>
+                    )}
+                  </div>
+                );
+              })}
               {minimoDe(0, true) && <Minimo p={minimoDe(0, true)} />}
             </div>
           )}

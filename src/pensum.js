@@ -65,6 +65,7 @@ export function construirNodos({ malla, plan, reglas, tablero = {}, sustitucione
   const ubicadas = new Set();
   const itemsPlan = [];
   plan.semestres.forEach(s => s.items.forEach(i => itemsPlan.push({ ...i, numero: s.numero })));
+  if (plan.actual) plan.actual.items.forEach(i => itemsPlan.push({ ...i, numero: plan.actual.numero }));
   const enPlan = codigo => itemsPlan.find(i => i.codigo === codigo && !i.propio);
 
   const agregar = n => nodos.push({ requisitos: [], ...n });

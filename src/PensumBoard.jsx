@@ -44,6 +44,8 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
   const numeroDeKey = new Map(nodos.map(n => [n.key, n.numero]));
   const foco = hover || sel;
 
+  // Lo pendiente puede ir al semestre actual si hay materias en curso (aún no inscritas que se verán este periodo)
+  const primero = plan.actual ? cursados : cursados + 1;
   const mover = (nodo, numero) => {
     setAviso("");
     if (nodo.numero === numero) return;
@@ -51,7 +53,8 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
       if (numero > cursados) return setAviso("Una materia ya cursada solo puede ir a un semestre cursado o en curso.");
       return onTablero(nodo.key, numero === nodo.numeroOriginal ? null : numero);
     }
-    if (numero <= cursados) return setAviso(`Lo pendiente solo puede ir a un semestre futuro, desde el ${cursados + 1}.`);
+    if (nodo.item?.tipo === "practica" && numero <= cursados) return setAviso("La práctica no puede ir en el semestre actual: requiere la prepráctica antes.");
+    if (numero < primero) return setAviso(`Lo pendiente solo puede ir al semestre ${primero} o a uno posterior.`);
     if (nodo.movible === "plan") return onFijar(nodo.item, String(numero));
     if (nodo.movible === "bloque") return onBloques(bloques.map(b => (b.id === nodo.id ? { ...b, semestre: numero } : b)));
   };
@@ -69,7 +72,7 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
     if (bloques.some(b => b.codigo === id6) || nodos.some(n => n.codigo === id6 && !n.propio)) return setAviso(`El código ${id6} ya existe en el pensum o en otro bloque.`);
     if (!form.nombre.trim()) return setAviso("Escriba el nombre del bloque.");
     if (!(creditos >= 1 && creditos <= 12)) return setAviso("Los créditos deben estar entre 1 y 12.");
-    if (!(semestre > cursados)) return setAviso(`El semestre debe ser el ${cursados + 1} o posterior.`);
+    if (semestre < primero) return setAviso(`El semestre debe ser el ${primero} o posterior.`);
     setAviso("");
     onBloques([...bloques, { id: Date.now().toString(36), tipo: form.tipo, codigo: id6, nombre: form.nombre.trim(), creditos, semestre }]);
     setForm(f => ({ ...f, codigo: "", nombre: "" }));
@@ -248,7 +251,7 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
           <input type="number" min="1" max="12" value={form.creditos} onChange={e => setForm({ ...form, creditos: e.target.value })} style={{ ...campo, width: "70px" }} />
         </label>
         <label style={etiqueta}>Semestre
-          <input type="number" min={cursados + 1} max={cursados + 12} value={form.semestre} onChange={e => setForm({ ...form, semestre: e.target.value })} style={{ ...campo, width: "70px" }} />
+          <input type="number" min={primero} max={cursados + 12} value={form.semestre} onChange={e => setForm({ ...form, semestre: e.target.value })} style={{ ...campo, width: "70px" }} />
         </label>
         <button type="submit" style={{ ...botonMini, padding: "8px 12px", color: "var(--amber)", borderColor: "var(--amber-44)" }}>Añadir bloque</button>
       </form>

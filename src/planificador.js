@@ -138,9 +138,9 @@ export function planificar(malla, estado, informe, opciones = {}) {
   }
 
   const encurso = cursos.filter(c => c.estado === "en curso");
-  const credEnCurso = suma(encurso, c => c.creditos);
+  let credEnCurso = suma(encurso, c => c.creditos);
   const hechasBase = new Set([...cursos.filter(c => c.estado === "aprobada"), ...encurso].map(c => c.codigo));
-  const credBase = suma(cursos.filter(c => c.estado === "aprobada"), c => c.creditos) + credEnCurso;
+  let credBase = suma(cursos.filter(c => c.estado === "aprobada"), c => c.creditos) + credEnCurso;
 
   const repeticiones = [...intentosFallidos].map(([codigo, notas]) => {
     const c = cursos.find(x => x.codigo === codigo);
@@ -185,12 +185,31 @@ export function planificar(malla, estado, informe, opciones = {}) {
   }
 
   // Materias que el estudiante fijó a mano en un semestre: { codigo: número real del semestre }
+  // Lo pendiente también puede ir en el semestre actual (materias que se verán este periodo pero aún no están inscritas)
+  const propios = (opciones.bloquesPropios || []).filter(b => b && (b.tipo === "electivas" || b.tipo === "complementarias") && Number(b.creditos) > 0 && b.nombre);
+  const hayActual = credEnCurso > 0, credEnCursoReal = credEnCurso;
+  const actual = { items: [], extra: 0 };
+  const actualCodigos = new Set();
+  const aActual = item => { actual.items.push(item); actual.extra += item.creditos; if (item.codigo) actualCodigos.add(item.codigo); };
   const fijas = {};
   for (const [codigo, numero] of Object.entries(opciones.fijadas || {})) {
     const i = Number(numero) - cursados;
-    if (i >= 1 && i <= maxSem) fijas[codigo] = i;
+    if (i === 0 && hayActual) {
+      const m = estado.faltantes.find(x => x.codigo === codigo);
+      const e = !m && (malla.enfasis || []).find(x => x.codigo === codigo && !cursos.some(c => c.codigo === x.codigo && c.estado !== "reprobada"));
+      if (m) aActual({ tipo: "nucleo", codigo, nombre: m.nombre, creditos: m.creditos, linea: m.linea, fijada: true });
+      else if (e) aActual({ tipo: "enfasis", codigo, nombre: e.nombre, creditos: e.creditos ?? reglas.creditosEnfasis, fijada: true });
+      else avisos.push({ nivel: "aviso", texto: `Se ignoró el cambio manual de la materia ${codigo}: no está pendiente.` });
+    }
+    else if (i >= 1 && i <= maxSem) fijas[codigo] = i;
     else avisos.push({ nivel: "aviso", texto: `Se ignoró el cambio manual de la materia ${codigo}: el semestre ${numero} no es válido.` });
   }
+
+  for (const b of propios) if (hayActual && Number(b.semestre) === cursados)
+    aActual({ tipo: b.tipo, codigo: b.codigo || undefined, nombre: b.nombre, creditos: Number(b.creditos), fijada: true, propio: b.id });
+  // Lo del semestre actual cuenta como cursado para los semestres siguientes
+  credEnCurso += actual.extra; credBase += actual.extra;
+  actualCodigos.forEach(c => hechasBase.add(c));
 
   const sems = [];
   const nuevoSemestre = () => {
@@ -211,7 +230,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
   // Con práctica en el plan, las materias que la exigen se ubican después de ella (paso 2)
   const despues = new Set(planPractica ? reglas.despuesDePractica || [] : []);
   const diferidas = estado.faltantes.filter(m => despues.has(m.codigo));
-  let pendientes = estado.faltantes.filter(m => !despues.has(m.codigo));
+  let pendientes = estado.faltantes.filter(m => !despues.has(m.codigo) && !actualCodigos.has(m.codigo));
   const prio = prioridades(pendientes);
   const itemNucleo = (m, fijada) => ({ tipo: "nucleo", codigo: m.codigo, nombre: m.nombre, creditos: m.creditos, linea: m.linea, fijada,
     repeticion: intentosFallidos.has(m.codigo), notasPrevias: intentosFallidos.get(m.codigo) || [] });
@@ -249,7 +268,6 @@ export function planificar(malla, estado, informe, opciones = {}) {
   const faltan = nombre => estado.componentes.find(c => c.nombre === nombre)?.faltan ?? 0;
   const bloques = [];
   // Bloques de electivas y complementarias que el estudiante definió (con id, nombre y créditos): reducen lo que falta
-  const propios = (opciones.bloquesPropios || []).filter(b => b && (b.tipo === "electivas" || b.tipo === "complementarias") && Number(b.creditos) > 0 && b.nombre);
   const aportan = t => suma(propios.filter(b => b.tipo === t), b => Number(b.creditos));
   const faltaFlex = t => Math.max(0, faltan(t) - aportan(t));
   for (const t of ["electivas", "complementarias"]) if (aportan(t) > faltan(t))
@@ -298,6 +316,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
 
   for (const b of propios) {
     const i = Number(b.semestre) - cursados;
+    if (i === 0 && hayActual) continue;
     if (!(i >= 1 && i <= maxSem)) { avisos.push({ nivel: "aviso", texto: `Se ignoró el bloque «${b.nombre}»: el semestre ${b.semestre} no es válido.` }); continue; }
     while (sems.length < i) nuevoSemestre();
     sems[i - 1].items.push({ tipo: b.tipo, codigo: b.codigo || undefined, nombre: b.nombre, creditos: Number(b.creditos), fijada: true, propio: b.id });
@@ -305,6 +324,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
   }
 
   for (const b of bloques) {
+    if (b.codigo && actualCodigos.has(b.codigo)) continue;
     // Énfasis fijado a mano: va al semestre pedido aunque no cumpla requisitos (se avisa al final)
     if (b.codigo && fijas[b.codigo]) {
       while (sems.length < fijas[b.codigo] && sems.length < maxSem) nuevoSemestre();
@@ -391,6 +411,23 @@ export function planificar(malla, estado, informe, opciones = {}) {
     else if (s.carga > s.tope) avisos.push({ nivel: "aviso", texto: `El semestre ${s.numero} tiene ${s.carga} créditos y supera el tope de ${s.tope} para ese semestre.` });
   }
 
+  // Lo del semestre actual solo puede apoyarse en lo ya aprobado (lo que está en curso aún no cuenta)
+  if (actual.items.length) {
+    const aprobadas = new Set(cursos.filter(c => c.estado === "aprobada").map(c => c.codigo));
+    const credAprob = suma(cursos.filter(c => c.estado === "aprobada"), c => c.creditos);
+    for (const it of actual.items) {
+      const m = it.codigo && buscar(it.codigo);
+      if (m && !requisitosOk(m, aprobadas, credAprob)) {
+        const f = (m.requisitos || []).filter(r => conocidos.has(r) && !aprobadas.has(r)).map(nombreDe);
+        if (m.requisitosAlternos?.length && !m.requisitosAlternos.some(r => aprobadas.has(codigoDe(r)))) f.push("una de: " + m.requisitosAlternos.map(r => r.nombre || nombreDe(codigoDe(r))).join(", "));
+        if (m.creditosMinimos && credAprob < m.creditosMinimos) f.push(`${m.creditosMinimos} créditos aprobados`);
+        avisos.push({ nivel: "error", texto: `«${it.nombre}» está en el semestre actual sin tener aprobados sus requisitos: ${f.join(", ")}. Lo que está en curso aún no cuenta.` });
+      }
+    }
+    if (credEnCurso > topes.maximo) avisos.push({ nivel: "error", texto: `El semestre actual suma ${credEnCurso} créditos y el máximo es ${topes.maximo}.` });
+    else if (credEnCurso > tope) avisos.push({ nivel: "aviso", texto: `El semestre actual suma ${credEnCurso} créditos, más que el tope elegido (${tope}).` });
+  }
+
   // Lo que exige la práctica debe ir en un semestre posterior
   const numPractica = semestres.find(s => s.items.some(i => i.tipo === "practica"))?.numero;
   if (numPractica) for (const c of despues) {
@@ -411,6 +448,8 @@ export function planificar(malla, estado, informe, opciones = {}) {
 
   return {
     semestres, sinPlan, avisos, repeticiones,
+    // Pendientes que se verán en el semestre actual aunque aún no estén inscritas
+    actual: hayActual ? { numero: cursados, items: actual.items, extra: actual.extra, creditosEnCurso: credEnCursoReal } : null,
     // Todos los intentos del informe con el número de semestre en que se cursaron (para el pensum en bloques)
     tomadas: cursos.map(c => ({ codigo: c.codigo, nombre: c.nombre, creditos: c.creditos, estado: c.estado, nota: c.nota, periodo: c.periodo,
       componente: c.componente, alterno: c.alterno, numero: partesPeriodo(c.periodo) ? Math.max(1, numeroDe(c.periodo)) : null })),
