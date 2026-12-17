@@ -615,7 +615,6 @@ export const compareByName = (a, b) => _collator.compare(a.name, b.name);
 export function exportLibraryTxt(subs) {
   const parts = [];
   for (const sub of [...subs].sort(compareByName)) {
-    if (!sub.sections.length) continue;   // omitir materias sin secciones
     parts.push(`### ${sub.name}${sub.codigo ? ` [${sub.codigo}]` : ""}`);
     sub.sections.forEach((sec, i) => {
       parts.push(

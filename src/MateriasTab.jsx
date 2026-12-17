@@ -8,7 +8,7 @@ const SEARCH_FROM = 6;
 
 export default function MateriasTab({
   displaySubs, exSub, combosCount, showGoButton,
-  newName, onNewNameChange, onAddSub, newCode, onNewCodeChange, addMsg, onEditCode,
+  newName, onNewNameChange, onAddSub, newCode, onNewCodeChange, newCredits, onNewCreditsChange, addMsg, onEditCode,
   onTxtFile, txtImport, onToggleTxtImportItem, onToggleTxtImportSelectAll,
   onConfirmTxtImport, onCancelTxtImport,
   onLibraryFile, libraryImport, libraryMsg,
@@ -78,6 +78,10 @@ export default function MateriasTab({
           onKeyDown={e => e.key === "Enter" && onAddSub()}
           aria-label="Código de la materia" inputMode="numeric" placeholder="Código"
           style={{ ...INP, width:"140px", padding:"10px 12px", fontSize:"13px" }}/>
+        <input value={newCredits} onChange={e => onNewCreditsChange(e.target.value.replace(/\D/g, "").slice(0, 2))}
+          onKeyDown={e => e.key === "Enter" && onAddSub()}
+          aria-label="Créditos de la materia" inputMode="numeric" placeholder="Créditos"
+          style={{ ...INP, width:"90px", padding:"10px 12px", fontSize:"13px" }}/>
         <button onClick={onAddSub}
           style={{ background:"var(--amber)", border:"none", borderRadius:"7px",
             padding:"10px 16px", color:"var(--on-accent)", fontWeight:700, cursor:"pointer",

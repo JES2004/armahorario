@@ -17,7 +17,7 @@ export const PasosInforme = () => (
 
 const TOPICS = [
   ["🚀 Primeros pasos", [
-    "En Materias, escriba el nombre y el código y pulse + Añadir (si tiene menos de 6 dígitos se completa con ceros), o cargue materias con 🌐 Catálogo o 📁 .txt.",
+    "En Materias, escriba el nombre, el código y los créditos y pulse + Añadir (si tiene menos de 6 dígitos se completa con ceros), o cargue materias con 🌐 Catálogo o 📁 .txt.",
     "El código aparece en cada materia; tóquelo para cambiarlo o para agregarlo si falta.",
     "Para agregar secciones a mano, abra la materia, entre a «Pegar desde PeopleSoft», pegue el HTML del inspector o el texto de la clase y detecte los datos.",
     "Marque cada materia como FIJA (obligatoria) o POSIBLE (electiva).",

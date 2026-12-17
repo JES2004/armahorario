@@ -47,6 +47,7 @@ export default function App() {
   const [exp, setExp]           = useState(null);
   const [newName, setNewName]   = useState("");
   const [newCode, setNewCode]   = useState("");
+  const [newCredits, setNewCredits] = useState("");
   const [addMsg, setAddMsg]     = useState("");
   const [editSubId, setEditSubId]     = useState(null);
   const [editSubName, setEditSubName] = useState("");
@@ -181,10 +182,11 @@ export default function App() {
     const name = newName.trim(), codigo = normalizarCodigo(newCode.trim());
     if (!name) return setAddMsg("Escriba el nombre de la materia.");
     if (!codigo) return setAddMsg("Escriba el código de la materia: hasta 6 dígitos.");
+    if (newCredits === "" || Number(newCredits) > 20) return setAddMsg("Escriba los créditos de la materia: de 0 a 20.");
     const otra = subs.find(s => s.codigo === codigo);
     if (otra) return setAddMsg(`El código ${codigo} ya lo tiene «${otra.name}».`);
-    setSubs(p => [...p, { id: uid(), name, codigo, color: PAL[p.length % PAL.length], sections: [], role: "core", credits: 0 }]);
-    setNewName(""); setNewCode(""); setAddMsg("");
+    setSubs(p => [...p, { id: uid(), name, codigo, color: PAL[p.length % PAL.length], sections: [], role: "core", credits: Number(newCredits) }]);
+    setNewName(""); setNewCode(""); setNewCredits(""); setAddMsg("");
   };
   const editCode = sub => {
     const texto = window.prompt(`Código de «${sub.name}», hasta 6 dígitos (vacío para quitarlo)`, sub.codigo || "")?.trim();
@@ -477,7 +479,7 @@ export default function App() {
   // ── Handler: exportar biblioteca ──────────────────────────────────────────
   // Con clave guardada la biblioteca sale cifrada; sin ella (quien no usa el catálogo), en texto plano
   const handleExportLibrary = async () => {
-    if (!subs.some(s => s.sections.length > 0)) return;
+    if (!subs.length) return;
     const txt = exportLibraryTxt(subs);
     const clave = loadLS(LS_KEYS.dataKey, "");
     downloadTextFile("armahorario-biblioteca.txt", clave ? await cifrar(txt, clave) : txt);
@@ -598,7 +600,7 @@ ${MOBILE_CSS}`}</style>
             displaySubs={displaySubs} exSub={comboHook.exSub}
             combosCount={comboHook.combos.length} showGoButton={comboHook.coreSubs.length > 0}
             newName={newName} onNewNameChange={setNewName} onAddSub={handleAddSub}
-            newCode={newCode} onNewCodeChange={setNewCode} addMsg={addMsg} onEditCode={editCode}
+            newCode={newCode} onNewCodeChange={setNewCode} newCredits={newCredits} onNewCreditsChange={setNewCredits} addMsg={addMsg} onEditCode={editCode}
             onTxtFile={handleTxtFile} txtImport={txtImport}
             onToggleTxtImportItem={toggleTxtImportItem} onToggleTxtImportSelectAll={toggleTxtImportSelectAll}
             onConfirmTxtImport={confirmTxtImport} onCancelTxtImport={() => setTxtImport(null)}
