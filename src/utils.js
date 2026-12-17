@@ -239,10 +239,11 @@ export function buscarMateria(subs, { name, codigo }) {
 // Código de materia: hasta 6 dígitos, completado con ceros a la izquierda; "" si no es válido
 export const normalizarCodigo = t => (/^\d{1,6}$/.test(t) ? t.padStart(6, "0") : "");
 
-// «Nombre [000123]» -> { name, codigo }
+// «Nombre [000123] {3}» -> { name, codigo, credits } (código y créditos son opcionales)
 export function separarCodigo(titulo) {
-  const m = titulo.match(/^(.*?)\s*\[(\d{6})\]\s*$/);
-  return m && m[1].trim() ? { name: m[1].trim(), codigo: m[2] } : { name: titulo.trim() };
+  const m = titulo.match(/^(.*?)\s*(?:\[(\d{6})\])?\s*(?:\{(\d{1,2})\})?\s*$/);
+  if (!m || !m[1].trim() || (!m[2] && !m[3])) return { name: titulo.trim() };
+  return { name: m[1].trim(), ...(m[2] && { codigo: m[2] }), ...(m[3] && { credits: Number(m[3]) }) };
 }
 
 export function mergeImport(subs, items) {
@@ -251,10 +252,12 @@ export function mergeImport(subs, items) {
   for (const it of items) {
     let i = buscarMateria(next, it);
     if (i < 0) {
-      i = next.push({ id: uid(), name: it.name, color: PAL[next.length % PAL.length], sections: [], role: "core", credits: 0 }) - 1;
+      i = next.push({ id: uid(), name: it.name, color: PAL[next.length % PAL.length], sections: [], role: "core", credits: it.credits || 0 }) - 1;
     }
     const r = mergeSections(next[i].sections, it.sections);
-    next[i] = { ...next[i], sections: r.sections, ...(it.codigo && { codigo: it.codigo }) };
+    next[i] = { ...next[i], sections: r.sections, ...(it.codigo && { codigo: it.codigo }),
+      // Los créditos del catálogo solo completan los que faltan; no pisan los que el usuario ya puso
+      ...(it.credits && !next[i].credits && { credits: it.credits }) };
     added += r.added; updated += r.updated;
   }
   return { subs: next, added, updated };
@@ -585,7 +588,7 @@ export function parseLibraryFile(text) {
 // Cierra el ciclo round-trip: importar biblioteca → trabajar → exportar.
 // El HTML generado sigue exactamente el formato que parseLibraryFile +
 // parseBulkHTML esperan, por lo que la re-importación es sin pérdida.
-// Solo se incluyen materias con al menos una sección.
+// Se incluyen también las materias sin secciones. Formato del título: «### Nombre [código] {créditos}».
 const _DAY_TO_PS = { L:"LU", M:"MA", X:"MI", J:"JU", V:"VI", S:"SA" };
 
 function _toAmPm(t) {
@@ -615,7 +618,7 @@ export const compareByName = (a, b) => _collator.compare(a.name, b.name);
 export function exportLibraryTxt(subs) {
   const parts = [];
   for (const sub of [...subs].sort(compareByName)) {
-    parts.push(`### ${sub.name}${sub.codigo ? ` [${sub.codigo}]` : ""}`);
+    parts.push(`### ${sub.name}${sub.codigo ? ` [${sub.codigo}]` : ""}${sub.credits > 0 ? ` {${sub.credits}}` : ""}`);
     sub.sections.forEach((sec, i) => {
       parts.push(
         `<span id="MTG_CLASS_NBR$span$${i}">${sec.classNbr || ""}</span>`,

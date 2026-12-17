@@ -2,7 +2,7 @@
 // Por defecto actualiza profesor, horario, estado y salón y añade lo nuevo.
 // --reemplazar (nuevo semestre) conserva materias y códigos, borra todas las clases y las llena con el archivo nuevo.
 // --borrar vacía el catálogo. Antes de --reemplazar y --borrar se guarda privado/materias.anterior.txt.
-// Cada materia va como «### Nombre [código]». Los códigos que falten se toman de privado/malla-*.json por nombre.
+// Cada materia va como «### Nombre [código] {créditos}» (código y créditos opcionales). Los códigos que falten se toman de privado/malla-*.json por nombre.
 // Uso: node scripts/actualizar-catalogo.mjs [archivo.txt] [--reemplazar] [--prueba]
 //      node scripts/actualizar-catalogo.mjs --borrar [--prueba]
 //      node scripts/actualizar-catalogo.mjs --codigos   (solo asigna códigos al catálogo actual)
@@ -25,26 +25,27 @@ function leer(texto, origen) {
   return partes.map(parte => {
     const salto = parte.indexOf("\n");
     const titulo = (salto < 0 ? parte : parte.slice(0, salto)).trim();
-    const [, nombre = titulo, codigo = ""] = titulo.match(/^(.*?)\s*\[(\d{6})\]$/) || [];
+    const [, nombre = titulo, codigo = "", cr = ""] = titulo.match(/^(.*?)\s*(?:\[(\d{6})\])?\s*(?:\{(\d{1,2})\})?$/) || [];
     const cuerpo = salto < 0 ? "" : parte.slice(salto + 1);
     const secciones = [...cuerpo.matchAll(SECCION)].map(m =>
       Object.fromEntries(CAMPOS.map((c, i) => [c, m[i + 2].trim()])));
     if (!nombre || cuerpo.replace(SECCION, "").trim())
       throw new Error(`${origen}: la materia "${nombre}" no tiene el formato de exportación de la biblioteca.`);
-    return { nombre, codigo, secciones };
+    return { nombre, codigo, creditos: Number(cr) || 0, secciones };
   });
 }
 
 // Misma regla de la aplicación: materia por código o nombre, sección por número de clase
 function combinar(materias, entrantes, cuenta) {
-  for (const { nombre, codigo, secciones } of entrantes) {
+  for (const { nombre, codigo, creditos, secciones } of entrantes) {
     let materia = (codigo && materias.find(m => m.codigo === codigo))
       || materias.find(m => m.nombre.toLowerCase() === nombre.toLowerCase() && (!codigo || !m.codigo));
     if (!materia) {
-      materias.push(materia = { nombre, codigo, secciones: [] });
+      materias.push(materia = { nombre, codigo, creditos: 0, secciones: [] });
       cuenta.materiasNuevas.push(nombre);
     }
     materia.codigo = codigo || materia.codigo;
+    materia.creditos = creditos || materia.creditos || 0;
     for (const nueva of secciones) {
       const actual = materia.secciones.find(s => nueva.nbr
         ? s.nbr === nueva.nbr
@@ -61,7 +62,7 @@ function combinar(materias, entrantes, cuenta) {
 function escribir(materias) {
   const orden = new Intl.Collator("es", { sensitivity: "base", numeric: true });
   return [...materias].sort((a, b) => orden.compare(a.nombre, b.nombre)).map(m => [
-    `### ${m.nombre}${m.codigo ? ` [${m.codigo}]` : ""}`,
+    `### ${m.nombre}${m.codigo ? ` [${m.codigo}]` : ""}${m.creditos > 0 ? ` {${m.creditos}}` : ""}`,
     ...m.secciones.flatMap((s, i) => [
       `<span id="MTG_CLASS_NBR$span$${i}">${s.nbr}</span>`,
       `<div id="MTG_DAYTIME$${i}">${s.horario}</div>`,

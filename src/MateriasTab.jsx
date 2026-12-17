@@ -188,17 +188,16 @@ export default function MateriasTab({
             {libVisible.map(({ it, i }) => (
               <label key={i} style={{ display:"flex", alignItems:"center", gap:"9px",
                 padding:"7px 4px", borderBottom:"1px solid var(--border-subtle)", fontSize:"12px",
-                cursor:it.sections.length ? "pointer" : "default",
-                opacity:it.sections.length ? 1 : 0.45 }}>
-                <input type="checkbox" checked={it.selected} disabled={!it.sections.length}
+                cursor:"pointer" }}>
+                <input type="checkbox" checked={it.selected}
                   onChange={() => onToggleLibraryItem(i)}/>
                 <span style={{ flex:1, fontWeight:600, color:"var(--text-primary)" }}>{it.name}</span>
                 {it.existingSub && (
                   <span style={{ fontSize:"10px", color:"var(--purple)" }}>actualizar existente</span>
                 )}
-                <span style={{ fontSize:"10px", color:it.sections.length ? "var(--green)" : "var(--red)",
+                <span style={{ fontSize:"10px", color:it.sections.length ? "var(--green)" : "var(--text-tertiary)",
                   fontFamily:"monospace", flexShrink:0 }}>
-                  {it.sections.length} secc.
+                  {it.credits ? `${it.credits} cr · ` : ""}{it.sections.length ? `${it.sections.length} secc.` : "sin clases"}
                 </span>
               </label>
             ))}

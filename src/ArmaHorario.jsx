@@ -359,7 +359,7 @@ export default function App() {
     if (!blocks.length) { setLibraryMsg({ text: emptyMsg, ok: false }); setLibraryImport(null); return; }
     setLibraryMsg({ text: "", ok: false });
     // subsRef: el catálogo llega de forma asíncrona y las materias pueden haber cambiado
-    setLibraryImport({ items: blocks.map(b => ({ ...b, existingSub: subsRef.current[buscarMateria(subsRef.current, b)] || null, selected: b.sections.length > 0 })) });
+    setLibraryImport({ items: blocks.map(b => ({ ...b, existingSub: subsRef.current[buscarMateria(subsRef.current, b)] || null, selected: true })) });
   };
   const loadCatalog = async clave => {
     setLibraryImport(null);
@@ -412,13 +412,13 @@ export default function App() {
   // Recibe los índices visibles para respetar el filtro del buscador
   const toggleLibrarySelectAll = indices => setLibraryImport(p => {
     const set = new Set(indices);
-    const all = p.items.every((it, j) => !set.has(j) || it.selected || !it.sections.length);
-    return { items: p.items.map((it, j) => set.has(j) && it.sections.length ? { ...it, selected: !all } : it) };
+    const all = p.items.every((it, j) => !set.has(j) || it.selected);
+    return { items: p.items.map((it, j) => set.has(j) ? { ...it, selected: !all } : it) };
   });
   const cancelLibraryImport    = () => { setLibraryImport(null); setLibraryMsg({ text: "", ok: false }); };
   const confirmLibraryImport   = () => {
     if (!libraryImport) return;
-    const toAdd = libraryImport.items.filter(it => it.selected && it.sections.length > 0);
+    const toAdd = libraryImport.items.filter(it => it.selected);
     if (!toAdd.length) return;
     const r = mergeImport(subs, toAdd);
     setSubs(r.subs);
