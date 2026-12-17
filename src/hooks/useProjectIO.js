@@ -4,7 +4,7 @@ import { downloadTextFile } from "../utils.js";
 export function useProjectIO({
   // Valores actuales para exportación
   subs, prefs, skipClosed, lockedSecs, excludedSecs,
-  favorites, manualSel, disabledSubs,
+  favorites, manualSel, disabledSubs, origenPlan,
   // Callback que el padre ejecuta para restaurar todo el estado
   onRestoreProject,
 }) {
@@ -42,6 +42,7 @@ export function useProjectIO({
     favorites: Array.from(favorites),
     manualSel,
     disabledSubs: Array.from(disabledSubs),
+    origenPlan,
   }, null, 2);
 
   const openExport = () => {

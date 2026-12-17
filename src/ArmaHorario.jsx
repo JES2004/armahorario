@@ -19,6 +19,8 @@ import KeyModal     from "./KeyModal.jsx";
 import MateriasTab  from "./MateriasTab.jsx";
 import HorariosTab  from "./HorariosTab.jsx";
 import ManualTab    from "./ManualTab.jsx";
+import OrigenPlan from "./OrigenPlan.jsx";
+import { agregarSecciones } from "./enlace.js";
 import PlanificadorTab from "./PlanificadorTab.jsx";
 
 const DEFAULT_PREFS = {
@@ -59,6 +61,7 @@ export default function App() {
   const [reImpSecs, setReImpSecs]   = useState(null);
   const [txtImport, setTxtImport]   = useState(null);
   const [libraryImport, setLibraryImport] = useState(null);
+  const [origen, setOrigen] = useState(() => loadLS(LS_KEYS.origen, null)); // semestre del plan llevado al generador
   const [libraryMsg, setLibraryMsg]       = useState({ text: "", ok: false });
   const [keyPrompt, setKeyPrompt]         = useState(null); // { error, busy } mientras se pide la clave
   const subsRef = useRef(subs);
@@ -92,6 +95,7 @@ export default function App() {
     favorites: comboHook.favorites,
     manualSel: manualHook.manualSel,
     disabledSubs,
+    origenPlan: origen,
     onRestoreProject: data => {
       setSubs(data.subs || []);
       setPrefs({ ...DEFAULT_PREFS, ...(data.prefs || {}) });
@@ -101,6 +105,7 @@ export default function App() {
       comboHook.setFavorites(new Set(data.favorites || []));
       manualHook.setManualSel(data.manualSel || {});
       setDisabledSubs(new Set(data.disabledSubs || []));
+      setOrigen(data.origenPlan || null);
     },
   });
 
@@ -114,6 +119,7 @@ export default function App() {
 
   // ── Persistencia LS ────────────────────────────────────────────────────────
   useEffect(() => saveLS(LS_KEYS.subs, subs), [subs]);
+  useEffect(() => saveLS(LS_KEYS.origen, origen), [origen]);
   useEffect(() => saveLS(LS_KEYS.prefs, prefs), [prefs]);
   useEffect(() => saveLS(LS_KEYS.skipClosed, skipClosed), [skipClosed]);
   useEffect(() => saveLS(LS_KEYS.locked, lockedSecs), [lockedSecs]);
@@ -441,6 +447,33 @@ export default function App() {
     setLibraryMsg({ text: clave ? "✓ Biblioteca exportada cifrada." : "✓ Biblioteca exportada sin cifrar (no hay clave guardada).", ok: true });
   };
 
+  // ── Handlers: horario desde el plan ───────────────────────────────────────
+  // Carga las materias del semestre elegido y pone en pausa el resto; anclas, exclusiones y favoritos no se tocan
+  const armarHorario = ({ materias, ...info }) => {
+    const next = [...subs], usados = new Set();
+    for (const m of materias) {
+      let i = next.findIndex(s => m.subId ? s.id === m.subId : s.name.toLowerCase() === m.nombre.toLowerCase());
+      if (i < 0) i = next.push({ id: uid(), name: m.nombre, color: PAL[next.length % PAL.length], sections: [], role: "core", credits: 0 }) - 1;
+      next[i] = { ...next[i], codigo: m.codigo, credits: m.creditos, role: "core", sections: agregarSecciones(next[i].sections, m.sections) };
+      usados.add(next[i].id);
+    }
+    const nuevas = next.filter(s => !usados.has(s.id) && !disabledSubs.has(s.id)).map(s => s.id);
+    setSubs(next);
+    setDisabledSubs(prev => {
+      const n = new Set([...prev, ...nuevas]);
+      usados.forEach(id => n.delete(id));
+      return n;
+    });
+    setOrigen({ ...info, pausadas: [...(origen?.pausadas || []), ...nuevas].filter(id => !usados.has(id)) });
+    comboHook.resetView();
+    setTab("h");
+  };
+  const pausadasPlan = (origen?.pausadas || []).filter(id => disabledSubs.has(id) && subs.some(s => s.id === id));
+  const reactivarPausadas = () => {
+    setDisabledSubs(prev => new Set([...prev].filter(id => !pausadasPlan.includes(id))));
+    setOrigen(o => ({ ...o, pausadas: [] }));
+  };
+
   // ── Handler: nuevo semestre ───────────────────────────────────────────────
   // Descarga un respaldo completo y vacía todo lo que depende de las materias.
   // Preferencias, tema y "omitir cerradas" se conservan.
@@ -455,6 +488,7 @@ export default function App() {
     setLockedSecs({});
     setExcludedSecs({});
     setDisabledSubs(new Set());
+    setOrigen(null);
     comboHook.setFavorites(new Set());
     comboHook.resetView();
     manualHook.setManualSel({});
@@ -560,6 +594,10 @@ ${MOBILE_CSS}`}</style>
             INP={INP}
           />
         )}
+        {tab === "h" && origen && (
+          <OrigenPlan origen={origen} creditosCombo={comboHook.totalCredits} pausadas={pausadasPlan.length}
+            onReactivar={reactivarPausadas} onCerrar={() => setOrigen(null)} />
+        )}
         {tab === "h" && (
           <HorariosTab
             subs={subs} coreSubs={comboHook.coreSubs} exSub={comboHook.exSub} truncated={comboHook.truncated}
@@ -599,7 +637,7 @@ ${MOBILE_CSS}`}</style>
             onGoToMaterias={() => setTab("m")}
           />
         )}
-        {tab === "p" && <PlanificadorTab />}
+        {tab === "p" && <PlanificadorTab subs={subs} skipClosed={skipClosed} onArmar={armarHorario} />}
       </div>
 
       {exportModal && (

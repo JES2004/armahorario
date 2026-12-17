@@ -94,6 +94,7 @@ export const LS_KEYS = {
   helpSeen:   "armahorario-help-seen",
   dataKey:    "armahorario-data-key",
   planificador: "armahorario-planificador",
+  origen:     "armahorario-origen-plan",
 };
 
 export function downloadTextFile(filename, text, type = "text/plain") {

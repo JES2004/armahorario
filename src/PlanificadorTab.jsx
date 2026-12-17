@@ -5,6 +5,8 @@ import { planificar, opcionesTope, etiquetaTope } from "./planificador.js";
 import { PROGRAMAS, reglasDe } from "./programas.js";
 import { aplicarAlternativas, ordenarItems } from "./pensum.js";
 import PensumBoard from "./PensumBoard.jsx";
+import ArmarSemestre from "./ArmarSemestre.jsx";
+import { separarItems } from "./enlace.js";
 import KeyModal from "./KeyModal.jsx";
 import EscenariosPlan from "./EscenariosPlan.jsx";
 import { n2, caja, titulo, th, td, boton, campo, etiqueta, NIVELES, AVANCE, COLOR_TIPO, NOMBRE_TIPO, botonMini, Aviso, Insignia, Dato, Barra, Leyenda, LEYENDA_AVANCE, Minimo } from "./planUI.jsx";
@@ -24,7 +26,7 @@ const opcionesDe = a => ({
   enfasis: a.enfasis || [], fijadas: a.fijadas || {}, bloquesPropios: a.bloques || [], semestresCursados: Number(a.cursados) || undefined, topesPorSemestre: a.topesSem || {},
 });
 
-export default function PlanificadorTab() {
+export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
   const [pref, setPref] = useState(() => ({ programa: LISTA_PROGRAMAS[0].id, tope: 20, esperado: "", practica: true, practicaSemestre: "", enfasis: {}, fijadas: {}, cursados: "", escenarios: [], bloques: {}, tablero: {}, sustituciones: {}, ocultas: {}, topesSem: {}, ...loadLS(LS_KEYS.planificador, {}) }));
   const [malla, setMalla] = useState(() => memoria.mallas[pref.programa] || null);
   const [informe, setInforme] = useState(() => memoria.informe);
@@ -33,6 +35,7 @@ export default function PlanificadorTab() {
   const [keyPrompt, setKeyPrompt] = useState(null);
   const [moviendo, setMoviendo] = useState(null);
   const [nombreEscenario, setNombreEscenario] = useState("");
+  const [armar, setArmar] = useState(null); // número del semestre que se está llevando al generador
 
   useEffect(() => { saveLS(LS_KEYS.planificador, pref); }, [pref]);
   const cambiar = parche => setPref(p => ({ ...p, ...parche }));
@@ -209,6 +212,27 @@ export default function PlanificadorTab() {
     { nombre: "Aprobados", valor: f.aprobados, color: AVANCE.aprobado }, { nombre: "En curso", valor: f.enCurso, color: AVANCE.enCurso },
     { nombre: "En el plan", valor: f.enPlan, color: AVANCE.plan }, { nombre: "Sin cubrir", valor: f.falta, color: AVANCE.falta },
   ];
+
+  // Materias del semestre elegido, separadas entre las que tienen código y las pendientes de definir
+  const semestreArmar = (() => {
+    if (armar === null || !plan) return null;
+    const actual = !!plan.actual && armar === plan.resumen.cursados;
+    const s = plan.semestres.find(x => x.numero === armar);
+    if (!actual && !s) return null;
+    const items = actual ? plan.actual.items : s.items;
+    const enCurso = actual ? estado.cursos.filter(c => c.estado === "en curso")
+      .map(c => ({ tipo: "nucleo", codigo: c.alterno?.codigo ?? c.codigo, nombre: c.alterno?.nombre ?? c.nombre, creditos: c.creditos })) : [];
+    return {
+      numero: armar, periodo: actual ? "" : s.periodo, enCurso,
+      carga: actual ? plan.academico.proyeccion.find(p => p.enCurso)?.creditos ?? plan.actual.extra : s.carga,
+      tope: actual ? Number(topesSemProg[armar]) || pref.tope : s.tope,
+      avisos: plan.avisos.filter(a => a.nivel === "error" && a.texto.includes("requisitos") && items.some(i => a.texto.startsWith(`«${i.nombre}»`))).map(a => a.texto),
+      ...separarItems(items, { reglas, malla, sustituciones: sustProg }),
+    };
+  })();
+  const botonArmar = numero => (
+    <button type="button" style={{ ...botonMini, width: "100%", marginTop: "8px", color: "var(--amber)", borderColor: "var(--amber-44)" }} onClick={() => setArmar(numero)}>📅 Armar horario de este semestre</button>
+  );
 
   // Semestres a los que se puede mover una materia: los del plan y uno más al final
   const opcionesSemestre = plan ? Array.from({ length: plan.semestres.length + 1 + (plan.actual ? 1 : 0) }, (_, k) => plan.resumen.primerSemestre - (plan.actual ? 1 : 0) + k) : [];
@@ -431,7 +455,7 @@ export default function PlanificadorTab() {
         <div style={caja}>
           <h3 style={titulo}>Pensum en bloques</h3>
           <PensumBoard malla={mallaPlan} plan={plan} reglas={reglas} tablero={tableroProg} sustituciones={sustProg} bloques={bloquesProp} ocultas={ocultasProg} onOcultas={l => porPrograma("ocultas", () => l)}
-            onFijar={fijarItem} onTablero={moverCursada} onBloques={l => porPrograma("bloques", () => l)} onSustituir={sustituir} onRestablecer={() => porPrograma("tablero", () => ({}))} />
+            onFijar={fijarItem} onTablero={moverCursada} onBloques={l => porPrograma("bloques", () => l)} onSustituir={sustituir} onRestablecer={() => porPrograma("tablero", () => ({}))} onArmar={setArmar} />
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "space-between" }}>
@@ -472,6 +496,7 @@ export default function PlanificadorTab() {
               })}
               <div style={{ marginTop: "4px" }}>{selectorTope(plan.resumen.cursados)}</div>
               {minimoDe(0, true) && <Minimo p={minimoDe(0, true)} />}
+              {plan.actual && botonArmar(plan.resumen.cursados)}
             </div>
           )}
           {plan.semestres.map(s => (
@@ -523,6 +548,7 @@ export default function PlanificadorTab() {
                 })}
               </div>
               {minimoDe(s.numero, false) && <Minimo p={minimoDe(s.numero, false)} />}
+              {s.items.length > 0 && botonArmar(s.numero)}
             </div>
           ))}
         </div>
@@ -537,6 +563,16 @@ export default function PlanificadorTab() {
         <EscenariosPlan escenarios={escenarios} comparacion={comparacion} nombre={nombreEscenario} onNombre={setNombreEscenario}
           onGuardar={guardarEscenario} onCargar={cargarEscenario} onBorrar={borrarEscenario} />
       </>)}
+
+      {semestreArmar && (
+        <ArmarSemestre key={armar} semestre={semestreArmar} subs={subs} skipClosed={skipClosed} enlaces={pref.enlaces?.[pref.programa] || {}}
+          onEnlace={(codigo, nombre) => porPrograma("enlaces", e => ({ ...e, [codigo]: nombre }))}
+          onBloque={b => {
+            porPrograma("bloques", l => [...(l || []), { ...b, id: Date.now().toString(36), semestre: armar }]);
+            porPrograma("enlaces", e => ({ ...e, [b.codigo]: b.nombre }));
+          }}
+          onArmar={datos => { setArmar(null); onArmar(datos); }} onClose={() => setArmar(null)} />
+      )}
 
       {keyPrompt && <KeyModal error={keyPrompt.error} busy={keyPrompt.busy} onSubmit={keyPrompt.retry} onClose={() => setKeyPrompt(null)} />}
     </div>

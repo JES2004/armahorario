@@ -23,7 +23,7 @@ function redondeada(pts, r = 6) {
 const ESTADOS = { aprobada: "Aprobada", curso: "En curso", plan: "En el plan", sinubicar: "Sin ubicar" };
 
 // Pensum en bloques: una columna por semestre, flechas de prerrequisito y arrastre (o toque y «Mover aquí») para reubicar.
-export default function PensumBoard({ malla, plan, reglas, tablero, sustituciones, bloques, ocultas, onOcultas, onFijar, onTablero, onBloques, onSustituir, onRestablecer }) {
+export default function PensumBoard({ malla, plan, reglas, tablero, sustituciones, bloques, ocultas, onOcultas, onFijar, onTablero, onBloques, onSustituir, onRestablecer, onArmar }) {
   const datos = useMemo(() => construirNodos({ malla, plan, reglas, tablero, sustituciones, bloques }), [malla, plan, reglas, tablero, sustituciones, bloques]);
   const { nodos, aristas, columnas, presentes, sinColor, cursados } = datos;
   const [sel, setSel] = useState(null);
@@ -203,6 +203,9 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
                   <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)" }}>Semestre {n}</span>
                   <span style={{ fontSize: "10px", color: "var(--text-tertiary)" }}>{nombreCol(n)} · {total} cr</span>
                 </div>
+                {n >= primero && (
+                  <button type="button" style={{ ...botonMini, width: "100%", marginBottom: "6px" }} title="Armar horario de este semestre" aria-label={`Armar horario del semestre ${n}`} onClick={() => onArmar(n)}>📅 Armar horario</button>
+                )}
                 {selNodo?.movible && selNodo.numero !== n && (
                   <button type="button" style={{ ...botonMini, width: "100%", marginBottom: "6px", color: "var(--amber)", borderColor: "var(--amber-44)" }} onClick={() => { mover(selNodo, n); setSel(null); }}>Mover aquí</button>
                 )}
