@@ -12,7 +12,7 @@ export default function MateriasTab({
   onTxtFile, txtImport, onToggleTxtImportItem, onToggleTxtImportSelectAll,
   onConfirmTxtImport, onCancelTxtImport,
   onLibraryFile, libraryImport, libraryMsg,
-  onToggleLibraryItem, onToggleLibrarySelectAll, onConfirmLibraryImport, onCancelLibraryImport,
+  onToggleLibraryItem, onToggleLibrarySelectAll, onConfirmLibraryImport, onReplaceLibrary, onCancelLibraryImport,
   onExportLibrary, onLoadCatalog, onNewSemester,
   onGoToHorarios,
   disabledSubs, onToggleDisableSub,
@@ -62,7 +62,7 @@ export default function MateriasTab({
             style={{ marginLeft:"auto", background:"transparent", border:"1px solid var(--red)",
               borderRadius:"6px", padding:"4px 10px", color:"var(--red)", cursor:"pointer",
               fontFamily:"inherit", fontSize:"11px", fontWeight:700, flexShrink:0 }}>
-            🗑 Nuevo semestre
+            🗑 Borrar todo
           </button>
         )}
       </div>
@@ -199,20 +199,41 @@ export default function MateriasTab({
               </label>
             ))}
           </div>
-          <div style={{ display:"flex", gap:"8px" }}>
-            <button onClick={onCancelLibraryImport}
-              style={{ flex:1, background:"none", border:"1px solid var(--border-default)",
-                borderRadius:"6px", padding:"8px", color:"var(--text-tertiary)",
-                cursor:"pointer", fontFamily:"inherit", fontSize:"12px" }}>Cancelar</button>
+          <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
             <button onClick={onConfirmLibraryImport}
               disabled={!libraryImport.items.some(it => it.selected)}
-              style={{ flex:2, background:"var(--green)", border:"none", borderRadius:"6px",
+              title="Actualiza profesor, horario, estado y salón, y añade las clases y materias nuevas"
+              style={{ flex:"1 1 160px", background:"var(--green)", border:"none", borderRadius:"6px",
                 padding:"8px", color:"var(--on-accent)", fontWeight:700,
                 cursor:"pointer", fontFamily:"inherit", fontSize:"12px",
                 opacity:libraryImport.items.some(it => it.selected) ? 1 : 0.5 }}>
-              Importar {libraryImport.items.filter(it => it.selected).length} seleccionada{libraryImport.items.filter(it => it.selected).length!==1?"s":""} →
+              Actualizar {libraryImport.items.filter(it => it.selected).length} seleccionada{libraryImport.items.filter(it => it.selected).length!==1?"s":""}
             </button>
+            {displaySubs.length > 0 && (
+              <>
+                <button onClick={onReplaceLibrary}
+                  title="Conserva sus materias, borra todas las clases y las llena con las de este archivo"
+                  style={{ flex:"1 1 160px", background:"none", border:"1px solid var(--amber)", borderRadius:"6px",
+                    padding:"8px", color:"var(--amber)", cursor:"pointer", fontFamily:"inherit", fontSize:"12px", fontWeight:700 }}>
+                  Reemplazar clases
+                </button>
+                <button onClick={onNewSemester} title="Elimina todas las materias y clases"
+                  style={{ flex:"1 1 100px", background:"none", border:"1px solid var(--red)", borderRadius:"6px",
+                    padding:"8px", color:"var(--red)", cursor:"pointer", fontFamily:"inherit", fontSize:"12px", fontWeight:700 }}>
+                  Borrar todo
+                </button>
+              </>
+            )}
+            <button onClick={onCancelLibraryImport}
+              style={{ flex:"1 1 80px", background:"none", border:"1px solid var(--border-default)",
+                borderRadius:"6px", padding:"8px", color:"var(--text-tertiary)",
+                cursor:"pointer", fontFamily:"inherit", fontSize:"12px" }}>Cancelar</button>
           </div>
+          {displaySubs.length > 0 && (
+            <p style={{ margin:"8px 0 0", fontSize:"10px", lineHeight:1.5, color:"var(--text-tertiary)" }}>
+              Actualizar: cambia profesor, horario, estado y salón de lo marcado, sin borrar. Reemplazar: deja sus materias y cambia todas sus clases por las de este archivo. Borrar todo: elimina materias y clases.
+            </p>
+          )}
         </div>
       )}
 

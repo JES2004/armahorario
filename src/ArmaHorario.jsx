@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
-  PAL, EMPTY_SF, uid, mergeSections, mergeImport,
+  PAL, EMPTY_SF, uid, mergeSections, mergeImport, reemplazarSecciones,
   secKey, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
   exportLibraryTxt, downloadTextFile, separarCodigo, buscarMateria, normalizarCodigo, fetchCatalog, compareByName,
   LS_KEYS, loadLS, saveLS,
@@ -424,6 +424,28 @@ export default function App() {
     setLibraryImport(null);
   };
 
+  // Las materias se quedan; las clases se cambian por las del archivo (la selección no aplica)
+  const replaceFromLibrary = () => {
+    if (!libraryImport || !subs.length) return;
+    const r = reemplazarSecciones(subs, libraryImport.items);
+    if (!r.added) { setLibraryMsg({ text: "Ninguna de sus materias está en este archivo; no se cambió nada.", ok: false }); return; }
+    if (!window.confirm(
+      `Se borrarán las clases de sus ${subs.length} materia(s) y se llenarán con las de este archivo.\n` +
+      (r.sinOferta.length ? `\nQuedarán sin clases: ${r.sinOferta.join(", ")}.\n` : "") +
+      "\nTambién se quitan anclas, exclusiones, favoritos y horario manual. Antes se descarga un respaldo .json.\n\n¿Continuar?"
+    )) return;
+    projectHook.downloadBackup();
+    setSubs(r.subs);
+    setLockedSecs({});
+    setExcludedSecs({});
+    comboHook.setFavorites(new Set());
+    comboHook.resetView();
+    manualHook.setManualSel({});
+    setExp(null); closeSecForm(); closeReImp();
+    setLibraryMsg({ text: `✓ Clases reemplazadas: ${r.added}.${r.sinOferta.length ? ` Sin clases: ${r.sinOferta.join(", ")}.` : ""}`, ok: true });
+    setLibraryImport(null);
+  };
+
   // ── Handlers: exportar horario ─────────────────────────────────────────────
   const slotsForExport = combo => combo.flatMap(sec => sec.slots.map(sl => ({
     day: sl.day, start: sl.start, end: sl.end, subject: sec.sName,
@@ -582,7 +604,7 @@ ${MOBILE_CSS}`}</style>
             onConfirmTxtImport={confirmTxtImport} onCancelTxtImport={() => setTxtImport(null)}
             onLibraryFile={handleLibraryFile} libraryImport={libraryImport} libraryMsg={libraryMsg}
             onToggleLibraryItem={toggleLibraryItem} onToggleLibrarySelectAll={toggleLibrarySelectAll}
-            onConfirmLibraryImport={confirmLibraryImport} onCancelLibraryImport={cancelLibraryImport}
+            onConfirmLibraryImport={confirmLibraryImport} onReplaceLibrary={replaceFromLibrary} onCancelLibraryImport={cancelLibraryImport}
             onExportLibrary={handleExportLibrary} onLoadCatalog={handleCatalog}
             onNewSemester={handleNewSemester}
             onGoToHorarios={() => setTab("h")}

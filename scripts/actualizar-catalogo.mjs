@@ -1,9 +1,12 @@
 // Combina una biblioteca exportada con el catálogo publicado sin borrar nada.
-// Con --reemplazar (nuevo semestre) el catálogo queda solo con lo del archivo nuevo.
+// Por defecto actualiza profesor, horario, estado y salón y añade lo nuevo.
+// --reemplazar (nuevo semestre) conserva materias y códigos, borra todas las clases y las llena con el archivo nuevo.
+// --borrar vacía el catálogo. Antes de --reemplazar y --borrar se guarda privado/materias.anterior.txt.
 // Cada materia va como «### Nombre [código]». Los códigos que falten se toman de privado/malla-*.json por nombre.
 // Uso: node scripts/actualizar-catalogo.mjs [archivo.txt] [--reemplazar] [--prueba]
+//      node scripts/actualizar-catalogo.mjs --borrar [--prueba]
 //      node scripts/actualizar-catalogo.mjs --codigos   (solo asigna códigos al catálogo actual)
-import { readFile, writeFile, readdir, stat, mkdir } from "node:fs/promises";
+import { readFile, writeFile, readdir, stat, mkdir, copyFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,7 +29,7 @@ function leer(texto, origen) {
     const cuerpo = salto < 0 ? "" : parte.slice(salto + 1);
     const secciones = [...cuerpo.matchAll(SECCION)].map(m =>
       Object.fromEntries(CAMPOS.map((c, i) => [c, m[i + 2].trim()])));
-    if (!nombre || !secciones.length || cuerpo.replace(SECCION, "").trim())
+    if (!nombre || cuerpo.replace(SECCION, "").trim())
       throw new Error(`${origen}: la materia "${nombre}" no tiene el formato de exportación de la biblioteca.`);
     return { nombre, codigo, secciones };
   });
@@ -104,12 +107,26 @@ async function ultimaDescarga() {
 
 try {
   const args = process.argv.slice(2);
-  const desconocida = args.find(a => a.startsWith("-") && !["--prueba", "--reemplazar", "--codigos"].includes(a));
+  const desconocida = args.find(a => a.startsWith("-") && !["--prueba", "--reemplazar", "--borrar", "--codigos"].includes(a));
   if (desconocida) throw new Error(`Opción desconocida: ${desconocida}`);
   const prueba = args.includes("--prueba");
   const reemplazar = args.includes("--reemplazar");
   const soloCodigos = args.includes("--codigos");
-  if (soloCodigos && reemplazar) throw new Error("--codigos no se combina con --reemplazar.");
+  const borrar = args.includes("--borrar");
+  if ([reemplazar, borrar, soloCodigos].filter(Boolean).length > 1) throw new Error("Use solo una opción: --reemplazar, --borrar o --codigos.");
+  // El catálogo anterior queda a mano antes de cualquier operación que borre
+  const respaldar = () => copyFile(CATALOGO, CATALOGO.replace(/\.txt$/, ".anterior.txt"))
+    .catch(e => { if (e.code !== "ENOENT") throw e; });
+  if (borrar) {
+    if (prueba) console.log("Modo de prueba: no se modificó el catálogo.");
+    else {
+      await respaldar();
+      await writeFile(CATALOGO, "", "utf8");
+      console.log("Catálogo vaciado.");
+      await cifrarCatalogo();
+    }
+    process.exit(0);
+  }
   const origen = soloCodigos ? CATALOGO : args.find(a => !a.startsWith("-")) || await ultimaDescarga();
 
   let texto = await readFile(origen, "utf8"), clave;
@@ -124,29 +141,25 @@ try {
   // Al reemplazar no se lee el contenido anterior como base, solo para informar lo que sale
   const anteriores = leer(await readFile(CATALOGO, "utf8").catch(e => { if (e.code === "ENOENT") return ""; throw e; }), CATALOGO);
   const antes = anteriores.length;
-  const materias = reemplazar ? [] : anteriores;
+  const materias = reemplazar ? anteriores.map(m => ({ ...m, secciones: [] })) : anteriores;
   const cuenta = { materiasNuevas: [], nuevas: 0, actualizadas: 0 };
   combinar(materias, entrantes, cuenta);
   await asignarCodigos(materias);
 
   console.log(`Archivo nuevo: ${origen}`);
   console.log(`Materias: ${antes} -> ${materias.length}`);
+  for (const nombre of cuenta.materiasNuevas) console.log(`  + ${nombre}`);
   if (reemplazar) {
-    const quedan = new Set(materias.map(m => m.nombre.toLowerCase()));
-    for (const { nombre } of anteriores)
-      if (!quedan.has(nombre.toLowerCase())) console.log(`  - ${nombre}`);
-    for (const { nombre } of materias) console.log(`  * ${nombre}`);
+    for (const { nombre, secciones } of materias) if (!secciones.length) console.log(`  - sin clases: ${nombre}`);
     console.log(`Secciones en el catálogo: ${cuenta.nuevas}`);
-  } else {
-    for (const nombre of cuenta.materiasNuevas) console.log(`  + ${nombre}`);
-    console.log(`Secciones nuevas: ${cuenta.nuevas} | actualizadas: ${cuenta.actualizadas}`);
-  }
+  } else console.log(`Secciones nuevas: ${cuenta.nuevas} | actualizadas: ${cuenta.actualizadas}`);
   if (prueba) console.log("Modo de prueba: no se modificó el catálogo.");
   else {
     await mkdir(dirname(CATALOGO), { recursive: true });
+    if (reemplazar) await respaldar();
     await writeFile(CATALOGO, escribir(materias), "utf8");
     console.log(reemplazar
-      ? "Catálogo reemplazado."
+      ? "Clases reemplazadas; las materias se conservaron."
       : "Catálogo actualizado. No se borró ninguna materia ni sección.");
     await cifrarCatalogo(clave);
   }

@@ -233,7 +233,7 @@ export function mergeSections(existing, incoming) {
 // Busca la materia por código y, si no, por nombre (sin juntar códigos distintos)
 export function buscarMateria(subs, { name, codigo }) {
   const porCodigo = codigo ? subs.findIndex(s => s.codigo === codigo) : -1;
-  return porCodigo >= 0 ? porCodigo : subs.findIndex(s => s.name.toLowerCase() === name.toLowerCase() && (!codigo || !s.codigo || s.codigo === codigo));
+  return porCodigo >= 0 ? porCodigo : subs.findIndex(s => normalizeText(s.name) === normalizeText(name) && (!codigo || !s.codigo || s.codigo === codigo));
 }
 
 // Código de materia: hasta 6 dígitos, completado con ceros a la izquierda; "" si no es válido
@@ -258,6 +258,13 @@ export function mergeImport(subs, items) {
     added += r.added; updated += r.updated;
   }
   return { subs: next, added, updated };
+}
+
+// Nuevo semestre: se conservan las materias y todas sus secciones salen del archivo
+export function reemplazarSecciones(subs, items) {
+  const vacias = subs.map(s => ({ ...s, sections: [] }));
+  const r = mergeImport(vacias, items.filter(it => buscarMateria(vacias, it) >= 0));
+  return { subs: r.subs, added: r.added, sinOferta: r.subs.filter(s => !s.sections.length).map(s => s.name) };
 }
 export const findByKey = (sections, key) => sections.find(s => secKey(s) === key);
 

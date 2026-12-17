@@ -15,7 +15,6 @@ export const NIVELES = {
 };
 // Colores de las barras: avance de la carrera y tipo de materia dentro de un semestre
 export const AVANCE = { aprobado: "var(--green)", enCurso: "var(--blue)", plan: "var(--amber)", falta: "var(--border-strong)" };
-export const COLOR_TIPO = { nucleo: "var(--blue)", prepractica: "var(--orange)", practica: "var(--amber)", enfasis: "var(--purple)", complementarias: "var(--green)", electivas: "var(--yellow)" };
 export const NOMBRE_TIPO = { nucleo: "Núcleo", prepractica: "Prepráctica", practica: "Práctica profesional", enfasis: "Énfasis", complementarias: "Complementarias", electivas: "Electivas" };
 
 export const botonMini = { background: "transparent", border: "1px solid var(--border-strong)", borderRadius: "5px", color: "var(--text-secondary)", cursor: "pointer", fontSize: "11px", lineHeight: 1, padding: "2px 5px", fontFamily: "inherit" };

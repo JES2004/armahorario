@@ -72,7 +72,7 @@ git push
 
 Si la aplicación ya tiene la clave guardada, la biblioteca se exporta cifrada; el script y la aplicación la abren con la misma clave.
 
-El script toma la biblioteca más reciente de `Descargas`, la combina con `privado/materias.txt` (materia por nombre, sección por número de clase, sin borrar nada) y pide la clave para cifrar. `--reemplazar` deja solo las materias del archivo nuevo y `--prueba` muestra el resumen sin modificar nada. También acepta la ruta de otro archivo.
+El script toma la biblioteca más reciente de `Descargas`, la combina con `privado/materias.txt` (materia por nombre, sección por número de clase, sin borrar nada) y pide la clave para cifrar. `--reemplazar` (nuevo semestre) conserva materias y códigos y cambia todas las clases por las del archivo nuevo, `--borrar` vacía el catálogo (ambos guardan antes `privado/materias.anterior.txt`) y `--prueba` muestra el resumen sin modificar nada. También acepta la ruta de otro archivo.
 
 Para cambiar la clave o cifrar tras editar `privado/materias.txt` a mano: `node scripts/cifrar-datos.mjs`. Use una frase de al menos 8 caracteres.
 

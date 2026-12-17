@@ -60,7 +60,9 @@ const TOPICS = [
     "Compañero: cada uno exporta su horario y, al cargar el otro, se puede ordenar por tiempo libre compartido.",
     "El calendario se puede descargar como imagen PNG.",
     "📚 Biblioteca importa o exporta sus materias en un archivo .txt.",
-    "🗑 Nuevo semestre descarga un respaldo y borra las materias.",
+    "Al abrir el catálogo o una biblioteca: Actualizar cambia profesor, horario, estado y salón sin borrar nada.",
+    "Reemplazar clases (nuevo semestre) conserva sus materias y cambia todas sus clases por las del archivo.",
+    "🗑 Borrar todo elimina materias y clases. Reemplazar y Borrar todo descargan antes un respaldo.",
   ]],
   ["💾 Sus datos", [
     "Todo se guarda únicamente en este navegador.",

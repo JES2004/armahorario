@@ -3,14 +3,14 @@ import { fetchMalla, leerInforme, LS_KEYS, loadLS, saveLS, normalizeText } from 
 import { estadoDeMalla } from "./informe.js";
 import { planificar, opcionesTope, etiquetaTope } from "./planificador.js";
 import { PROGRAMAS, reglasDe } from "./programas.js";
-import { aplicarAlternativas, ordenarItems } from "./pensum.js";
+import { aplicarAlternativas, ordenarItems, CATEGORIAS, ORDEN_CAT } from "./pensum.js";
 import PensumBoard from "./PensumBoard.jsx";
 import ArmarSemestre from "./ArmarSemestre.jsx";
 import { separarItems } from "./enlace.js";
 import KeyModal from "./KeyModal.jsx";
 import { PasosInforme } from "./HelpModal.jsx";
 import EscenariosPlan from "./EscenariosPlan.jsx";
-import { n2, caja, titulo, th, td, boton, campo, etiqueta, NIVELES, AVANCE, COLOR_TIPO, NOMBRE_TIPO, botonMini, Aviso, Insignia, Dato, Barra, Leyenda, LEYENDA_AVANCE, Minimo } from "./planUI.jsx";
+import { n2, caja, titulo, th, td, boton, campo, etiqueta, NIVELES, AVANCE, NOMBRE_TIPO, botonMini, Aviso, Insignia, Dato, Barra, Leyenda, LEYENDA_AVANCE, Minimo } from "./planUI.jsx";
 
 const pct = (v, total) => `${total ? Math.round((v / total) * 100) : 0} %`;
 const LISTA_PROGRAMAS = Object.values(PROGRAMAS);
@@ -233,14 +233,21 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
   ];
 
   // Todo lo inscrito este semestre (no solo núcleo), con el componente que le da su color
-  const enCursoItems = !plan ? [] : ordenarItems(estado.cursos.filter(c => c.estado === "en curso").map(c => ({
+  const enCursoItems = !plan ? [] : estado.cursos.filter(c => c.estado === "en curso").map(c => ({
+    original: c.codigo,
     codigo: c.alterno?.codigo ?? c.codigo,
     nombre: c.alterno?.nombre ?? estado.enCurso.find(m => m.codigo === c.codigo)?.nombre ?? c.nombre,
     creditos: c.creditos,
     tipo: reglas.practica.prepractica.patron.test(c.nombre || "") ? "prepractica"
       : reglas.practica.patron.test(c.nombre || "") ? "practica" : c.componente || "electivas",
-  })));
-  const delSemestre = [...enCursoItems, ...(plan?.actual?.items || [])];
+  }));
+  // Color y orden por línea, igual que las columnas del pensum
+  const lineaDe = new Map((plan ? malla.materias : []).map(m => [m.codigo, m.linea]));
+  const porLinea = items => ordenarItems(items.map(i => ({ ...i, linea: i.linea || lineaDe.get(i.original || i.codigo) })));
+  const segmentos = items => ORDEN_CAT.map(c => ({ nombre: CATEGORIAS[c].nombre, color: CATEGORIAS[c].borde, valor: porLinea(items).filter(i => i.cat === c).reduce((x, i) => x + i.creditos, 0) }));
+  const borde = i => `3px solid ${CATEGORIAS[i.cat].borde}`;
+  const delSemestre = porLinea([...enCursoItems, ...(plan?.actual?.items || []).map(i => ({ ...i, porInscribir: true }))]);
+  const lineasVisibles = new Set([...delSemestre, ...porLinea((plan?.semestres || []).flatMap(s => s.items))].map(i => i.cat));
   const cargaActual = delSemestre.reduce((s, i) => s + i.creditos, 0);
   const topeActual = plan ? Number(topesSemProg[plan.resumen.cursados]) || Number(pref.tope) : 0;
 
@@ -503,7 +510,7 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
           )}
         </div>
         <p style={{ margin: "0 0 2px", fontSize: "11px", color: "var(--text-tertiary)" }}>Use ⇄ en una materia para moverla a otro semestre. El plan acomoda el resto y avisa si algo deja de cumplirse.</p>
-        <Leyenda items={Object.keys(NOMBRE_TIPO).map(t => [COLOR_TIPO[t], NOMBRE_TIPO[t]])} />
+        <Leyenda items={ORDEN_CAT.filter(c => lineasVisibles.has(c)).map(c => [CATEGORIAS[c].borde, CATEGORIAS[c].nombre])} />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))", gap: "10px", margin: "8px 0 12px" }}>
           {enCursoItems.length > 0 && (
             <div style={{ ...caja, marginBottom: 0, borderStyle: "dashed" }}>
@@ -511,20 +518,18 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
                 <strong style={{ fontSize: "13px" }}>En curso · Semestre {plan.resumen.cursados}</strong>
                 <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{cargaActual} de {topeActual} cr · {pct(cargaActual, topeActual)}</span>
               </div>
-              <Barra alto={9} total={topeActual} marca={malla.topes.normal}
-                segmentos={Object.keys(NOMBRE_TIPO).map(t => ({ nombre: NOMBRE_TIPO[t], color: COLOR_TIPO[t], valor: delSemestre.filter(i => i.tipo === t).reduce((x, i) => x + i.creditos, 0) }))} />
+              <Barra alto={9} total={topeActual} marca={malla.topes.normal} segmentos={segmentos(delSemestre)} />
               <div style={{ marginTop: "6px" }}>
-                {enCursoItems.map((i, k) => (
-                  <div key={i.codigo || k} style={{ display: "flex", justifyContent: "space-between", gap: "8px", fontSize: "12px", padding: "3px 0 3px 8px", marginTop: "2px", borderLeft: `3px solid ${COLOR_TIPO[i.tipo]}` }}>
+                {delSemestre.map((i, k) => {
+                  if (!i.porInscribir) return (
+                  <div key={i.codigo || k} style={{ display: "flex", justifyContent: "space-between", gap: "8px", fontSize: "12px", padding: "3px 0 3px 8px", marginTop: "2px", borderLeft: borde(i) }}>
                     <span>{i.nombre}{i.tipo === "enfasis" && <span style={{ color: "var(--text-tertiary)" }}> · énfasis</span>}</span>
                     <span style={{ color: "var(--text-tertiary)", whiteSpace: "nowrap" }}>{i.creditos ? `${i.creditos} cr` : "sin créditos"}</span>
                   </div>
-                ))}
-              </div>
-              {plan.actual && ordenarItems(plan.actual.items).map((i, k) => {
-                const clave = "actual" + (i.codigo || k);
-                return (
-                  <div key={clave} style={{ fontSize: "12px", padding: "3px 0 3px 8px", marginTop: "3px", borderLeft: `3px solid ${COLOR_TIPO[i.tipo]}` }}>
+                  );
+                  const clave = "actual" + (i.codigo || k);
+                  return (
+                  <div key={clave} style={{ fontSize: "12px", padding: "3px 0 3px 8px", marginTop: "3px", borderLeft: borde(i) }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: "6px", alignItems: "center" }}>
                       <span>{i.nombre} <span style={{ color: "var(--text-tertiary)" }}>· por inscribir</span></span>
                       <span style={{ display: "inline-flex", gap: "6px", alignItems: "center", whiteSpace: "nowrap", color: "var(--text-tertiary)" }}>
@@ -539,8 +544,9 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
                       </select>
                     )}
                   </div>
-                );
-              })}
+                  );
+                })}
+              </div>
               <div style={{ marginTop: "4px" }}>{selectorTope(plan.resumen.cursados)}</div>
               {minimoDe(0, true) && <Minimo p={minimoDe(0, true)} />}
               {plan.actual && botonArmar(plan.resumen.cursados)}
@@ -555,7 +561,7 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
               <div style={{ margin: "2px 0 4px" }}>{selectorTope(s.numero)}</div>
               {s.periodo && <div style={{ fontSize: "10px", color: "var(--text-tertiary)", marginBottom: "5px" }}>{s.periodo} (estimado)</div>}
               <Barra alto={9} total={s.tope} marca={malla.topes.normal}
-                segmentos={Object.keys(NOMBRE_TIPO).map(t => ({ nombre: NOMBRE_TIPO[t], color: COLOR_TIPO[t], valor: s.items.filter(i => i.tipo === t).reduce((x, i) => x + i.creditos, 0) }))} />
+                segmentos={segmentos(s.items)} />
               {(s.recargo || s.requierePromedio) && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", margin: "6px 0 0" }}>
                   {s.recargo && <Insignia nivel="aviso">Con recargo por más de {malla.topes.normal} créditos</Insignia>}
@@ -563,11 +569,11 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
                 </div>
               )}
               <div style={{ marginTop: "6px" }}>
-                {ordenarItems(s.items).map((i, k) => {
+                {porLinea(s.items).map((i, k) => {
                   const clave = i.codigo || i.tipo + k;
                   const movible = i.tipo === "practica" || i.tipo === "prepractica" || ((i.tipo === "nucleo" || i.tipo === "enfasis") && i.codigo);
                   return (
-                  <div key={clave} style={{ fontSize: "12px", padding: "3px 0 3px 8px", marginTop: "2px", borderLeft: `3px solid ${COLOR_TIPO[i.tipo]}` }}>
+                  <div key={clave} style={{ fontSize: "12px", padding: "3px 0 3px 8px", marginTop: "2px", borderLeft: borde(i) }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
                       <span>
                         {i.tipo === "complementarias" ? "Complementarias (una misma línea fuera del pensum)"

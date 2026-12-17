@@ -34,6 +34,8 @@ No hay pruebas automáticas ni linter.
 - Texto plano solo en `privado/` (ignorado por Git). Se publica `catalogo/catalogo.enc` (`src/cifrado.js`, `scripts/cifrar-datos.mjs`); `fetchCatalog(clave)` en `utils.js` lo descarga y descifra.
 - La clave no va en el repositorio ni en el respaldo JSON.
 - Cada materia del catálogo y de la biblioteca es `### Nombre [código]` (6 dígitos, opcional al importar). `sub.codigo` se pide al añadir una materia; `buscarMateria` empareja por código y luego por nombre. `actualizar-catalogo.mjs --codigos` completa los códigos desde la malla.
+- Al abrir catálogo o biblioteca hay tres acciones: Actualizar (`mergeImport` de lo marcado), Reemplazar clases (`reemplazarSecciones`, ignora las casillas, conserva materias) y Borrar todo (`handleNewSemester`). El script tiene las equivalentes: sin opción, `--reemplazar`, `--borrar`.
+- Las tarjetas de «Plan por semestres» usan color y orden por línea (`CATEGORIAS`, `ordenarItems`), como las columnas del pensum.
 - Mallas: `privado/malla-*.json` -> `catalogo/malla-*.enc` con el mismo script y la misma clave.
 
 ## Informe de avance
