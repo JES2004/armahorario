@@ -1,6 +1,8 @@
 // Combina una biblioteca exportada con el catálogo publicado sin borrar nada.
 // Con --reemplazar (nuevo semestre) el catálogo queda solo con lo del archivo nuevo.
+// Cada materia va como «### Nombre [código]». Los códigos que falten se toman de privado/malla-*.json por nombre.
 // Uso: node scripts/actualizar-catalogo.mjs [archivo.txt] [--reemplazar] [--prueba]
+//      node scripts/actualizar-catalogo.mjs --codigos   (solo asigna códigos al catálogo actual)
 import { readFile, writeFile, readdir, stat, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
@@ -19,24 +21,27 @@ function leer(texto, origen) {
   if (previo.trim()) throw new Error(`${origen}: hay contenido antes de la primera línea "###".`);
   return partes.map(parte => {
     const salto = parte.indexOf("\n");
-    const nombre = (salto < 0 ? parte : parte.slice(0, salto)).trim();
+    const titulo = (salto < 0 ? parte : parte.slice(0, salto)).trim();
+    const [, nombre = titulo, codigo = ""] = titulo.match(/^(.*?)\s*\[(\d{6})\]$/) || [];
     const cuerpo = salto < 0 ? "" : parte.slice(salto + 1);
     const secciones = [...cuerpo.matchAll(SECCION)].map(m =>
       Object.fromEntries(CAMPOS.map((c, i) => [c, m[i + 2].trim()])));
     if (!nombre || !secciones.length || cuerpo.replace(SECCION, "").trim())
       throw new Error(`${origen}: la materia "${nombre}" no tiene el formato de exportación de la biblioteca.`);
-    return { nombre, secciones };
+    return { nombre, codigo, secciones };
   });
 }
 
-// Misma regla de la aplicación: materia por nombre, sección por número de clase
+// Misma regla de la aplicación: materia por código o nombre, sección por número de clase
 function combinar(materias, entrantes, cuenta) {
-  for (const { nombre, secciones } of entrantes) {
-    let materia = materias.find(m => m.nombre.toLowerCase() === nombre.toLowerCase());
+  for (const { nombre, codigo, secciones } of entrantes) {
+    let materia = (codigo && materias.find(m => m.codigo === codigo))
+      || materias.find(m => m.nombre.toLowerCase() === nombre.toLowerCase() && (!codigo || !m.codigo));
     if (!materia) {
-      materias.push(materia = { nombre, secciones: [] });
+      materias.push(materia = { nombre, codigo, secciones: [] });
       cuenta.materiasNuevas.push(nombre);
     }
+    materia.codigo = codigo || materia.codigo;
     for (const nueva of secciones) {
       const actual = materia.secciones.find(s => nueva.nbr
         ? s.nbr === nueva.nbr
@@ -53,7 +58,7 @@ function combinar(materias, entrantes, cuenta) {
 function escribir(materias) {
   const orden = new Intl.Collator("es", { sensitivity: "base", numeric: true });
   return [...materias].sort((a, b) => orden.compare(a.nombre, b.nombre)).map(m => [
-    `### ${m.nombre}`,
+    `### ${m.nombre}${m.codigo ? ` [${m.codigo}]` : ""}`,
     ...m.secciones.flatMap((s, i) => [
       `<span id="MTG_CLASS_NBR$span$${i}">${s.nbr}</span>`,
       `<div id="MTG_DAYTIME$${i}">${s.horario}</div>`,
@@ -63,6 +68,27 @@ function escribir(materias) {
     ]),
     "",
   ].join("\n")).join("\n");
+}
+
+const clavear = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+// Completa códigos con las mallas cuando el nombre coincide con una sola materia
+async function asignarCodigos(materias) {
+  const carpeta = dirname(CATALOGO), porNombre = new Map();
+  for (const archivo of (await readdir(carpeta)).filter(n => /^malla-.*\.json$/.test(n))) {
+    const malla = JSON.parse((await readFile(join(carpeta, archivo), "utf8")).replace(/^\uFEFF/, ""));
+    for (const { nombre, codigo } of [...malla.materias, ...(malla.enfasis || [])])
+      porNombre.set(clavear(nombre), (porNombre.get(clavear(nombre)) || new Set()).add(codigo));
+  }
+  const usados = new Set(materias.map(m => m.codigo).filter(Boolean));
+  let asignados = 0;
+  for (const m of materias) {
+    const [codigo, otro] = porNombre.get(clavear(m.nombre)) || [];
+    if (!m.codigo && codigo && !otro && !usados.has(codigo)) { m.codigo = codigo; usados.add(codigo); asignados++; }
+  }
+  const sin = materias.filter(m => !m.codigo);
+  console.log(`Códigos asignados desde la malla: ${asignados} | materias sin código: ${sin.length}`);
+  for (const m of sin) console.log(`  ? ${m.nombre}`);
 }
 
 async function ultimaDescarga() {
@@ -78,11 +104,13 @@ async function ultimaDescarga() {
 
 try {
   const args = process.argv.slice(2);
-  const desconocida = args.find(a => a.startsWith("-") && !["--prueba", "--reemplazar"].includes(a));
+  const desconocida = args.find(a => a.startsWith("-") && !["--prueba", "--reemplazar", "--codigos"].includes(a));
   if (desconocida) throw new Error(`Opción desconocida: ${desconocida}`);
   const prueba = args.includes("--prueba");
   const reemplazar = args.includes("--reemplazar");
-  const origen = args.find(a => !a.startsWith("-")) || await ultimaDescarga();
+  const soloCodigos = args.includes("--codigos");
+  if (soloCodigos && reemplazar) throw new Error("--codigos no se combina con --reemplazar.");
+  const origen = soloCodigos ? CATALOGO : args.find(a => !a.startsWith("-")) || await ultimaDescarga();
 
   let texto = await readFile(origen, "utf8"), clave;
   if (estaCifrado(texto)) {
@@ -99,6 +127,7 @@ try {
   const materias = reemplazar ? [] : anteriores;
   const cuenta = { materiasNuevas: [], nuevas: 0, actualizadas: 0 };
   combinar(materias, entrantes, cuenta);
+  await asignarCodigos(materias);
 
   console.log(`Archivo nuevo: ${origen}`);
   console.log(`Materias: ${antes} -> ${materias.length}`);

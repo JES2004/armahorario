@@ -96,10 +96,12 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
       }
       for (const c of Object.values(cols)) {
         c.bloques.sort((x, y) => x.t - y.t);
-        c.huecos = c.bloques.length ? [c.bloques[0].t - HUECO / 4, ...c.bloques.map(x => x.b + HUECO / 4)] : [c.t + 50];
+        c.huecos = c.bloques.length ? [c.bloques[0].t - HUECO / 4, ...c.bloques.map(x => x.b + HUECO / 4)] : [c.t + 80];
         // Los huecos entre bloques ya quedan a HUECO/4 de cada uno; el primero va justo encima del primer bloque
       }
-      const calle = g => (cols[g] && cols[g + 1] ? (cols[g].r + cols[g + 1].l) / 2 : null);
+      // Puede haber semestres ocultos: se recorren las columnas visibles, no los números
+      const orden = Object.keys(cols).map(Number).sort((a, b) => a - b);
+      const calle = i => (cols[orden[i + 1]] ? (cols[orden[i]].r + cols[orden[i + 1]].l) / 2 : null);
       const salida = [];
       aristas.forEach((a, i) => {
         const o = pos[a.desde], d = pos[a.hacia];
@@ -112,12 +114,12 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
         }
         const pts = [[o.r, o.y]];
         let y = o.y;
-        for (let g = o.n; g < d.n; g++) {
+        for (let g = orden.indexOf(o.n), fin = orden.indexOf(d.n); g < fin; g++) {
           const x = calle(g);
           if (x === null) break;
           pts.push([x + dx, y]);
-          if (g + 1 < d.n) {
-            const hs = cols[g + 1].huecos;
+          if (g + 1 < fin) {
+            const hs = cols[orden[g + 1]].huecos;
             const ny = hs.reduce((m, h) => (Math.abs(h - y) < Math.abs(m - y) ? h : m), hs[0]) + dy;
             pts.push([x + dx, ny]); y = ny;
           } else { pts.push([x + dx, d.y]); pts.push([d.l, d.y]); }
@@ -134,7 +136,10 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
   }, [aristas, nodos, sinCeros, sinAprobadas, ocultas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visibles = flechas.filter(f => modoFlechas === "todas" || (modoFlechas === "foco" && foco && (f.desde === foco || f.hacia === foco)));
-  const columnasLista = Array.from({ length: columnas }, (_, i) => i + 1);
+  // La última columna es la zona para crear un semestre. Sin aprobadas se ocultan los semestres pasados
+  // y nunca se muestran semestres sin materias (salvo el actual)
+  const columnasLista = Array.from({ length: columnas }, (_, i) => i + 1)
+    .filter(n => n === columnas || n === cursados || (!(sinAprobadas && n < cursados) && nodos.some(x => x.numero === n)));
   const sinUbicar = nodos.filter(n => n.numero === null);
   const ocultasLista = nodos.filter(n => ocultas.includes(n.key));
   const alternativas = selNodo?.grupo && selNodo.estado !== "aprobada" && selNodo.estado !== "curso" ? GRUPOS_INSTITUCIONALES.find(g => g.id === selNodo.grupo) : null;
@@ -170,7 +175,7 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
 
       {selNodo && (
         <div style={{ margin: "0 0 8px", padding: "8px 10px", borderRadius: "8px", fontSize: "12px", lineHeight: 1.6, background: "var(--bg-inset)", border: "1px solid var(--border-default)" }}>
-          <strong>{selNodo.nombre}</strong> {selNodo.codigo && <span style={{ color: "var(--text-tertiary)" }}>· {selNodo.codigo}</span>} · {selNodo.creditos} cr · {ESTADOS[selNodo.estado]}
+          <strong>{selNodo.nombre}</strong> {selNodo.codigo && <span style={{ color: "var(--text-tertiary)" }}>· {selNodo.codigo}</span>} · {selNodo.creditos} cr · {selNodo.porInscribir ? "Por inscribir" : ESTADOS[selNodo.estado]}
           {selNodo.numero !== null && <> · Semestre {selNodo.numero}</>}
           {selNodo.motivo && <div style={{ color: "var(--red)" }}>{selNodo.motivo}</div>}
           {selNodo.creditosMinimos > 0 && <div>Requiere {selNodo.creditosMinimos} créditos aprobados.</div>}
@@ -191,24 +196,28 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
       )}
 
       <div style={{ overflowX: "auto", paddingBottom: "6px" }}>
-        <div ref={interior} style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${columnas}, minmax(${ANCHO}px, 1fr))`, gap: `${HUECO}px`, minWidth: `${columnas * (ANCHO + HUECO)}px` }}>
+        <div ref={interior} style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${columnasLista.length}, minmax(${ANCHO}px, 1fr))`, gap: `${HUECO}px`, minWidth: `${columnasLista.length * (ANCHO + HUECO)}px` }}>
           {columnasLista.map(n => {
             const items = visiblesNodos.filter(x => x.numero === n).sort(ordenColumna);
             const total = nodos.filter(x => x.numero === n).reduce((s, x) => s + x.creditos, 0);
-            const pasado = n <= cursados;
+            const pasado = n <= cursados, nueva = n === columnas;
+            const fondo = pasado ? "var(--bg-surface)" : "var(--bg-inset)";
             return (
               <div key={n} ref={c => { colRefs.current[n] = c; }} onDragOver={e => e.preventDefault()} onDrop={e => soltar(e, n)}
-                style={{ minHeight: "120px", padding: "6px 6px 16px", borderRadius: "9px", background: pasado ? "var(--bg-surface)" : "var(--bg-inset)", border: `1px ${pasado ? "solid" : "dashed"} var(--border-default)` }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "6px" }}>
-                  <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)" }}>Semestre {n}</span>
-                  <span style={{ fontSize: "10px", color: "var(--text-tertiary)" }}>{nombreCol(n)} · {total} cr</span>
+                style={{ minHeight: "120px", padding: "6px 6px 16px", borderRadius: "9px", background: fondo, border: `1px ${pasado ? "solid" : "dashed"} var(--border-default)` }}>
+                {/* La cabecera va sobre las flechas para que no la corten */}
+                <div data-cabecera style={{ position: "relative", zIndex: 3, background: fondo, marginBottom: `${HUECO / 2}px` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", marginBottom: "6px" }}>
+                  <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)" }}>{nueva ? "+ Nuevo semestre" : `Semestre ${n}`}</span>
+                  <span style={{ fontSize: "10px", color: "var(--text-tertiary)" }}>{nueva ? `Semestre ${n}` : `${nombreCol(n)} · ${total} cr`}</span>
                 </div>
-                {n >= primero && (
+                {!nueva && n >= primero && (
                   <button type="button" style={{ ...botonMini, width: "100%", marginBottom: "6px" }} title="Armar horario de este semestre" aria-label={`Armar horario del semestre ${n}`} onClick={() => onArmar(n)}>📅 Armar horario</button>
                 )}
                 {selNodo?.movible && selNodo.numero !== n && (
                   <button type="button" style={{ ...botonMini, width: "100%", marginBottom: "6px", color: "var(--amber)", borderColor: "var(--amber-44)" }} onClick={() => { mover(selNodo, n); setSel(null); }}>Mover aquí</button>
                 )}
+                </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: `${HUECO / 2}px` }}>
                   {items.map(x => <Bloque key={x.key} x={x} sel={sel === x.key} resaltado={foco && (foco === x.key || flechas.some(f => (f.desde === foco && f.hacia === x.key) || (f.hacia === foco && f.desde === x.key)))}
                     refs={refs} onSel={() => setSel(sel === x.key ? null : x.key)} onHover={setHover} />)}
@@ -265,9 +274,10 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
 function Bloque({ x, sel, resaltado, refs, onSel, onHover }) {
   const c = CATEGORIAS[x.cat] || CATEGORIAS.otra;
   const estado = x.estado === "aprobada" ? "✓" : x.estado === "curso" ? "●" : x.fijada ? "📌" : "";
+  const nombreEstado = x.porInscribir ? "Por inscribir" : ESTADOS[x.estado];
   return (
     <div ref={el => { refs.current[x.key] = el; }} tabIndex={0} role="button" aria-pressed={sel}
-      aria-label={`${x.nombre}, ${x.creditos} créditos, ${ESTADOS[x.estado]}`}
+      aria-label={`${x.nombre}, ${x.creditos} créditos, ${nombreEstado}`}
       draggable={!!x.movible} onDragStart={e => { e.dataTransfer.setData("text/plain", x.key); e.dataTransfer.effectAllowed = "move"; }}
       onClick={onSel} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSel(); } }}
       onMouseEnter={() => onHover(x.key)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(x.key)} onBlur={() => onHover(null)}
@@ -279,6 +289,7 @@ function Bloque({ x, sel, resaltado, refs, onSel, onHover }) {
         <span>{x.codigo || (x.generico ? "—" : "")}</span><span>{x.creditos} cr {estado}</span>
       </div>
       <div style={{ fontWeight: 700, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" }}>{x.nombre}</div>
+      {x.porInscribir && <div style={{ fontSize: "9px", fontWeight: 800, textTransform: "uppercase" }}>Por inscribir</div>}
       {x.sustituida && <div style={{ fontSize: "9px", opacity: 0.7 }}>Alternativa</div>}
     </div>
   );

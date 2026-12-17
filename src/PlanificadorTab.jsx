@@ -8,9 +8,11 @@ import PensumBoard from "./PensumBoard.jsx";
 import ArmarSemestre from "./ArmarSemestre.jsx";
 import { separarItems } from "./enlace.js";
 import KeyModal from "./KeyModal.jsx";
+import { PasosInforme } from "./HelpModal.jsx";
 import EscenariosPlan from "./EscenariosPlan.jsx";
 import { n2, caja, titulo, th, td, boton, campo, etiqueta, NIVELES, AVANCE, COLOR_TIPO, NOMBRE_TIPO, botonMini, Aviso, Insignia, Dato, Barra, Leyenda, LEYENDA_AVANCE, Minimo } from "./planUI.jsx";
 
+const pct = (v, total) => `${total ? Math.round((v / total) * 100) : 0} %`;
 const LISTA_PROGRAMAS = Object.values(PROGRAMAS);
 const TOPES_BASE = [10, 20, 21, 22, 23, 24];
 
@@ -113,6 +115,21 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
     } catch (e) { return { error: e.message }; }
   }, [mallaPlan, informe, informeUsado, ajustes]);
 
+  // Si el plan eliminó semestres vacíos, los números guardados se corren igual
+  useEffect(() => {
+    const r = plan?.renumerados;
+    if (!r || !Object.keys(r).length) return;
+    setPref(p => {
+      let cambio = false;
+      const nuevo = n => { if (!(n in r)) return n; cambio = true; return r[n]; };
+      const fijadas = Object.fromEntries(Object.entries(p.fijadas || {}).map(([k, v]) => [k, nuevo(v)]).filter(([, v]) => v));
+      const bloques = (p.bloques?.[p.programa] || []).map(b => ({ ...b, semestre: nuevo(b.semestre) || b.semestre }));
+      const practicaSemestre = p.practicaSemestre ? String(nuevo(p.practicaSemestre) || "") : "";
+      const topes = Object.fromEntries(Object.entries(p.topesSem?.[p.programa] || {}).map(([k, v]) => [nuevo(k), v]).filter(([k]) => k !== null));
+      return cambio ? { ...p, fijadas, practicaSemestre, bloques: { ...p.bloques, [p.programa]: bloques }, topesSem: { ...p.topesSem, [p.programa]: topes } } : p;
+    });
+  }, [plan]);
+
   // Escenarios guardados: cada uno se recalcula con el informe actual para poder compararlos
   const escenarios = useMemo(() => (pref.escenarios || []).filter(e => e.programa === pref.programa), [pref.escenarios, pref.programa]);
   const comparacion = useMemo(() => {
@@ -178,6 +195,7 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
   const semestreDe = useMemo(() => {
     const mapa = new Map();
     plan?.semestres.forEach(s => s.items.forEach(i => i.codigo && mapa.set(i.codigo, s.numero)));
+    plan?.actual?.items.forEach(i => i.codigo && mapa.set(i.codigo, `${plan.actual.numero} · por inscribir`));
     return mapa;
   }, [plan]);
   const marca = c => hechas.has(c) ? " ✓" : cursando.has(c) ? " (en curso)" : "";
@@ -193,7 +211,8 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
   // Avance por componente: lo aprobado, lo que está en curso, lo que ya ubicó el plan y lo que sigue sin cubrir
   const avance = useMemo(() => {
     if (!estado || !plan || !malla) return null;
-    const delPlan = tipos => plan.semestres.reduce((s, x) => s + x.items.filter(i => tipos.includes(i.tipo)).reduce((t, i) => t + i.creditos, 0), 0);
+    // Lo que está por inscribir en el semestre actual también cuenta como ubicado en el plan
+    const delPlan = tipos => [...plan.semestres, ...(plan.actual ? [plan.actual] : [])].reduce((s, x) => s + x.items.filter(i => tipos.includes(i.tipo)).reduce((t, i) => t + i.creditos, 0), 0);
     const nucleo = est => estado.cursos.filter(c => c.componente === "nucleo" && c.estado === est).reduce((s, c) => s + c.creditos, 0);
     const fila = (nombre, requeridos, aprobados, enCurso, enPlan) =>
       ({ nombre, requeridos, aprobados, enCurso, enPlan, falta: Math.max(0, requeridos - aprobados - enCurso - enPlan) });
@@ -297,6 +316,10 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
           El informe de avance se procesa en este navegador. No se envía a ningún servidor, no se guarda el PDF y no se conserva el nombre ni la identificación.
           Los datos del informe se borran al cerrar o recargar la página.
         </p>
+        <details style={{ marginTop: "6px", fontSize: "12px", color: "var(--text-secondary)" }}>
+          <summary style={{ cursor: "pointer" }}>¿Cómo descargar el informe de avance?</summary>
+          <PasosInforme />
+        </details>
       </div>
 
       {mensaje && <Aviso nivel={mensaje.nivel}>{mensaje.texto}</Aviso>}
@@ -326,20 +349,23 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
           <h3 style={titulo}>Avance de la carrera</h3>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", marginBottom: "4px" }}>
             <strong>{avance.total.nombre}</strong>
-            <span style={{ color: "var(--text-secondary)" }}>{avance.total.aprobados + avance.total.enCurso} de {avance.total.requeridos} créditos cursados o en curso</span>
+            <span style={{ color: "var(--text-secondary)" }}><strong style={{ color: "var(--green)" }}>{pct(avance.total.aprobados, avance.total.requeridos)} aprobado</strong> · {avance.total.aprobados + avance.total.enCurso} de {avance.total.requeridos} créditos cursados o en curso</span>
           </div>
           <Barra segmentos={segmentosAvance(avance.total)} total={avance.total.requeridos} alto={16} />
+          <div style={{ fontSize: "11px", color: "var(--text-tertiary)", marginTop: "3px" }}>
+            Aprobado {pct(avance.total.aprobados, avance.total.requeridos)} · En curso {pct(avance.total.enCurso, avance.total.requeridos)} · En el plan {pct(avance.total.enPlan, avance.total.requeridos)} · Sin cubrir {pct(avance.total.falta, avance.total.requeridos)}
+          </div>
           <Leyenda items={LEYENDA_AVANCE} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px 18px", marginTop: "14px" }}>
             {avance.filas.map(f => (
               <div key={f.nombre}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: "6px", fontSize: "12px", marginBottom: "3px" }}>
-                  <strong>{f.nombre}</strong>
+                  <strong>{f.nombre} · {pct(f.aprobados, f.requeridos)}</strong>
                   <span style={{ color: f.falta ? "var(--text-secondary)" : "var(--green)" }}>{f.falta ? `Sin cubrir ${f.falta}` : "Cubierto"} de {f.requeridos}</span>
                 </div>
                 <Barra segmentos={segmentosAvance(f)} total={f.requeridos} />
                 <div style={{ fontSize: "10px", color: "var(--text-tertiary)", marginTop: "3px" }}>
-                  Aprobados {f.aprobados} · En curso {f.enCurso} · En el plan {f.enPlan}
+                  Aprobados {f.aprobados} ({pct(f.aprobados, f.requeridos)}) · En curso {f.enCurso} ({pct(f.enCurso, f.requeridos)}) · En el plan {f.enPlan} ({pct(f.enPlan, f.requeridos)})
                 </div>
               </div>
             ))}
@@ -503,7 +529,7 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
             <div key={s.numero} style={{ ...caja, marginBottom: 0 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: "6px", alignItems: "baseline" }}>
                 <strong style={{ fontSize: "13px" }}>Semestre {s.numero}</strong>
-                <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{s.carga} de {s.tope} cr</span>
+                <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{s.carga} de {s.tope} cr · {pct(s.carga, s.tope)}</span>
               </div>
               <div style={{ margin: "2px 0 4px" }}>{selectorTope(s.numero)}</div>
               {s.periodo && <div style={{ fontSize: "10px", color: "var(--text-tertiary)", marginBottom: "5px" }}>{s.periodo} (estimado)</div>}

@@ -8,7 +8,7 @@ const SEARCH_FROM = 6;
 
 export default function MateriasTab({
   displaySubs, exSub, combosCount, showGoButton,
-  newName, onNewNameChange, onAddSub,
+  newName, onNewNameChange, onAddSub, newCode, onNewCodeChange, addMsg, onEditCode,
   onTxtFile, txtImport, onToggleTxtImportItem, onToggleTxtImportSelectAll,
   onConfirmTxtImport, onCancelTxtImport,
   onLibraryFile, libraryImport, libraryMsg,
@@ -68,11 +68,16 @@ export default function MateriasTab({
       </div>
 
       {/* Formulario nueva materia */}
+      {addMsg && <p role="alert" style={{ margin:"0 0 6px", fontSize:"12px", color:"var(--amber)" }}>{addMsg}</p>}
       <div className="ah-add" style={{ display:"flex", gap:"8px", marginBottom:"14px" }}>
         <input value={newName} onChange={e => onNewNameChange(e.target.value)}
           onKeyDown={e => e.key === "Enter" && onAddSub()}
           placeholder="Nombre de la materia..."
           style={{ ...INP, flex:1, padding:"10px 12px", fontSize:"13px" }}/>
+        <input value={newCode} onChange={e => onNewCodeChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          onKeyDown={e => e.key === "Enter" && onAddSub()}
+          aria-label="Código de la materia" inputMode="numeric" placeholder="Código (6 dígitos)"
+          style={{ ...INP, width:"140px", padding:"10px 12px", fontSize:"13px" }}/>
         <button onClick={onAddSub}
           style={{ background:"var(--amber)", border:"none", borderRadius:"7px",
             padding:"10px 16px", color:"var(--on-accent)", fontWeight:700, cursor:"pointer",
@@ -244,6 +249,7 @@ export default function MateriasTab({
           onStartEditName={() => onStartEditSub(sub)}
           onEditNameChange={onEditSubNameChange}
           onSaveEditName={onSaveSubName}
+          onEditCode={() => onEditCode(sub)}
           onCancelEditName={onCancelEditSub}
           onToggleExpand={() => onExpandSub(sub.id)}
           onToggleRole={e => onToggleRole(sub.id, e)}

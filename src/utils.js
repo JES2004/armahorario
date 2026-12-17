@@ -229,17 +229,29 @@ export function mergeSections(existing, incoming) {
   return { sections, added, updated };
 }
 
-// Importación de varias materias (.txt y biblioteca): empareja por nombre.
+// Importación de varias materias (.txt y biblioteca): empareja por código o nombre.
+// Busca la materia por código y, si no, por nombre (sin juntar códigos distintos)
+export function buscarMateria(subs, { name, codigo }) {
+  const porCodigo = codigo ? subs.findIndex(s => s.codigo === codigo) : -1;
+  return porCodigo >= 0 ? porCodigo : subs.findIndex(s => s.name.toLowerCase() === name.toLowerCase() && (!codigo || !s.codigo || s.codigo === codigo));
+}
+
+// «Nombre [000123]» -> { name, codigo }
+export function separarCodigo(titulo) {
+  const m = titulo.match(/^(.*?)\s*\[(\d{6})\]\s*$/);
+  return m && m[1].trim() ? { name: m[1].trim(), codigo: m[2] } : { name: titulo.trim() };
+}
+
 export function mergeImport(subs, items) {
   const next = [...subs];
   let added = 0, updated = 0;
   for (const it of items) {
-    let i = next.findIndex(s => s.name.toLowerCase() === it.name.toLowerCase());
+    let i = buscarMateria(next, it);
     if (i < 0) {
       i = next.push({ id: uid(), name: it.name, color: PAL[next.length % PAL.length], sections: [], role: "core", credits: 0 }) - 1;
     }
     const r = mergeSections(next[i].sections, it.sections);
-    next[i] = { ...next[i], sections: r.sections };
+    next[i] = { ...next[i], sections: r.sections, ...(it.codigo && { codigo: it.codigo }) };
     added += r.added; updated += r.updated;
   }
   return { subs: next, added, updated };
@@ -554,7 +566,7 @@ export function parseLibraryFile(text) {
       const bulk = parseBulkHTML(html);
       const sections = bulk.length > 0 ? bulk
         : (() => { const s = parseFromHTML(html); return (s.classNbr || s.slots.length) ? [s] : []; })();
-      return { name:b.name, sections };
+      return { ...separarCodigo(b.name), sections };
     });
 }
 // ─────────────────────────────────────────────────────────────────────────────
@@ -594,7 +606,7 @@ export function exportLibraryTxt(subs) {
   const parts = [];
   for (const sub of [...subs].sort(compareByName)) {
     if (!sub.sections.length) continue;   // omitir materias sin secciones
-    parts.push(`### ${sub.name}`);
+    parts.push(`### ${sub.name}${sub.codigo ? ` [${sub.codigo}]` : ""}`);
     sub.sections.forEach((sec, i) => {
       parts.push(
         `<span id="MTG_CLASS_NBR$span$${i}">${sec.classNbr || ""}</span>`,

@@ -129,6 +129,9 @@ export function construirNodos({ malla, plan, reglas, tablero = {}, sustitucione
   for (const b of bloques)
     agregar({ key: `b:${b.id}`, id: b.id, codigo: b.codigo || "", nombre: b.nombre, creditos: Number(b.creditos), cat: b.tipo, estado: "plan", numero: Number(b.semestre), movible: "bloque", propio: true });
 
+  // Lo pendiente ubicado en el semestre actual aún hay que inscribirlo
+  if (plan.actual) for (const n of nodos) if (n.estado === "plan" && n.numero === plan.actual.numero) n.porInscribir = true;
+
   // Aristas: de cada requisito a la materia que lo necesita
   const porCodigo = new Map();
   for (const n of nodos) { porCodigo.set(n.original || n.codigo, n); if (n.codigo) porCodigo.set(n.codigo, n); }

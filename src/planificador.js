@@ -289,7 +289,15 @@ export function planificar(malla, estado, informe, opciones = {}) {
   }
 
   // 3) Une los bloques sin materia concreta del mismo tipo dentro de un semestre
-  const semestres = sems.map((s, i) => {
+  // Los semestres que quedan vacíos (por cambios manuales) se eliminan y los siguientes corren.
+  // `renumerados` indica { número anterior: número nuevo o null } para ajustar lo guardado.
+  const llenos = sems.filter(s => s.items.length);
+  const renumerados = {};
+  sems.forEach((s, i) => {
+    const nuevo = llenos.indexOf(s);
+    if (nuevo !== i) renumerados[cursados + i + 1] = nuevo < 0 ? null : cursados + nuevo + 1;
+  });
+  const semestres = llenos.map((s, i) => {
     const items = [];
     for (const it of s.items) {
       const previo = !it.codigo && !it.propio && it.tipo !== "practica" && it.tipo !== "prepractica" && items.find(x => x.tipo === it.tipo && !x.codigo);
@@ -382,7 +390,7 @@ export function planificar(malla, estado, informe, opciones = {}) {
   if (sinPlan.length) avisos.push({ nivel: "error", texto: "Hay materias que no se pudieron ubicar; revise la lista." });
 
   return {
-    semestres, sinPlan, avisos, repeticiones,
+    semestres, sinPlan, avisos, repeticiones, renumerados,
     // Pendientes que se verán en el semestre actual aunque aún no estén inscritas
     actual: hayActual ? { numero: cursados, items: actual.items, extra: actual.extra, creditosEnCurso: credEnCursoReal } : null,
     // Todos los intentos del informe con el número de semestre en que se cursaron (para el pensum en bloques)

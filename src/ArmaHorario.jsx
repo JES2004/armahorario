@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import {
   PAL, EMPTY_SF, uid, mergeSections, mergeImport,
   secKey, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
-  exportLibraryTxt, downloadTextFile, fetchCatalog, compareByName,
+  exportLibraryTxt, downloadTextFile, separarCodigo, buscarMateria, fetchCatalog, compareByName,
   LS_KEYS, loadLS, saveLS,
 } from "./utils.js";
 import { cifrar, descifrar, estaCifrado } from "./cifrado.js";
@@ -46,6 +46,8 @@ export default function App() {
   // Estado formulario de sección
   const [exp, setExp]           = useState(null);
   const [newName, setNewName]   = useState("");
+  const [newCode, setNewCode]   = useState("");
+  const [addMsg, setAddMsg]     = useState("");
   const [editSubId, setEditSubId]     = useState(null);
   const [editSubName, setEditSubName] = useState("");
   const [addSecId, setAddSecId]   = useState(null);
@@ -176,9 +178,21 @@ export default function App() {
 
   // ── Handlers: materias ─────────────────────────────────────────────────────
   const handleAddSub = () => {
-    if (!newName.trim()) return;
-    setSubs(p => [...p, { id: uid(), name: newName.trim(), color: PAL[p.length % PAL.length], sections: [], role: "core", credits: 0 }]);
-    setNewName("");
+    const name = newName.trim(), codigo = newCode.trim();
+    if (!name) return setAddMsg("Escriba el nombre de la materia.");
+    if (!/^\d{6}$/.test(codigo)) return setAddMsg("Escriba el código de la materia: son 6 dígitos.");
+    const otra = subs.find(s => s.codigo === codigo);
+    if (otra) return setAddMsg(`El código ${codigo} ya lo tiene «${otra.name}».`);
+    setSubs(p => [...p, { id: uid(), name, codigo, color: PAL[p.length % PAL.length], sections: [], role: "core", credits: 0 }]);
+    setNewName(""); setNewCode(""); setAddMsg("");
+  };
+  const editCode = sub => {
+    const codigo = window.prompt(`Código de 6 dígitos de «${sub.name}» (vacío para quitarlo)`, sub.codigo || "")?.trim();
+    if (codigo === undefined) return;
+    const otra = codigo && subs.find(s => s.codigo === codigo && s.id !== sub.id);
+    if (codigo && !/^\d{6}$/.test(codigo)) return window.alert("El código debe tener 6 dígitos.");
+    if (otra) return window.alert(`El código ${codigo} ya lo tiene «${otra.name}».`);
+    setSubs(p => p.map(s => s.id === sub.id ? { ...s, codigo: codigo || undefined } : s));
   };
   const toggleRole      = (subId, e) => { e.stopPropagation(); setSubs(p => p.map(s => s.id === subId ? { ...s, role: s.role === "elective" ? "core" : "elective" } : s)); };
   const startEditSub    = sub => { setEditSubId(sub.id); setEditSubName(sub.name); };
@@ -312,12 +326,12 @@ export default function App() {
     }))).then(texts => {
       const items = texts.map(text => {
         const nl   = text.indexOf("\n");
-        const name = (nl === -1 ? text : text.substring(0, nl)).trim();
+        const { name, codigo } = separarCodigo((nl === -1 ? text : text.substring(0, nl)).replace(/^\s*###/, ""));
         const html = nl === -1 ? "" : text.substring(nl + 1).trim();
         if (!name) return null;
         const sections  = parseBulkHTML(html);
         const finalSecs = sections.length > 0 ? sections : (() => { const s = parseFromHTML(html); return (s.classNbr || s.slots.length) ? [s] : []; })();
-        return { name, sections: finalSecs, existingSub: subs.find(s => s.name.toLowerCase() === name.toLowerCase()) || null, selected: finalSecs.length > 0 };
+        return { name, codigo, sections: finalSecs, existingSub: subs[buscarMateria(subs, { name, codigo })] || null, selected: finalSecs.length > 0 };
       }).filter(Boolean);
       if (!items.length) { alert("Ningún archivo tenía nombre de materia en la primera línea."); return; }
       setTxtImport({ items });
@@ -342,7 +356,7 @@ export default function App() {
     if (!blocks.length) { setLibraryMsg({ text: emptyMsg, ok: false }); setLibraryImport(null); return; }
     setLibraryMsg({ text: "", ok: false });
     // subsRef: el catálogo llega de forma asíncrona y las materias pueden haber cambiado
-    setLibraryImport({ items: blocks.map(b => ({ ...b, existingSub: subsRef.current.find(s => s.name.toLowerCase() === b.name.toLowerCase()) || null, selected: b.sections.length > 0 })) });
+    setLibraryImport({ items: blocks.map(b => ({ ...b, existingSub: subsRef.current[buscarMateria(subsRef.current, b)] || null, selected: b.sections.length > 0 })) });
   };
   const loadCatalog = async clave => {
     setLibraryImport(null);
@@ -561,6 +575,7 @@ ${MOBILE_CSS}`}</style>
             displaySubs={displaySubs} exSub={comboHook.exSub}
             combosCount={comboHook.combos.length} showGoButton={comboHook.coreSubs.length > 0}
             newName={newName} onNewNameChange={setNewName} onAddSub={handleAddSub}
+            newCode={newCode} onNewCodeChange={setNewCode} addMsg={addMsg} onEditCode={editCode}
             onTxtFile={handleTxtFile} txtImport={txtImport}
             onToggleTxtImportItem={toggleTxtImportItem} onToggleTxtImportSelectAll={toggleTxtImportSelectAll}
             onConfirmTxtImport={confirmTxtImport} onCancelTxtImport={() => setTxtImport(null)}

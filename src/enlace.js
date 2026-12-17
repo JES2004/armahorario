@@ -31,9 +31,10 @@ export const agregarSecciones = (actuales, nuevas) =>
 export function juntarMaterias(subs, catalogo) {
   const pool = subs.map(s => ({ nombre: s.name, codigo: s.codigo || codigoEnNombre(s.name), sections: s.sections, subId: s.id }));
   for (const b of catalogo || []) {
-    const e = pool.find(p => mismoNombre(p.nombre, b.name));
-    if (e) e.sections = agregarSecciones(e.sections, b.sections);
-    else pool.push({ nombre: b.name, codigo: codigoEnNombre(b.name), sections: b.sections });
+    const codigo = b.codigo || codigoEnNombre(b.name);
+    const e = (codigo && pool.find(p => p.codigo === codigo)) || pool.find(p => mismoNombre(p.nombre, b.name));
+    if (e) { e.sections = agregarSecciones(e.sections, b.sections); e.codigo ||= codigo; }
+    else pool.push({ nombre: b.name, codigo, sections: b.sections });
   }
   return pool;
 }

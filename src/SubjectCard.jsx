@@ -7,7 +7,7 @@ export default function SubjectCard({
   excludedSecs, onToggleExclude, onToggleDisable,
   // Edición de nombre
   isEditingName, editNameValue,
-  onStartEditName, onEditNameChange, onSaveEditName, onCancelEditName,
+  onStartEditName, onEditNameChange, onSaveEditName, onEditCode, onCancelEditName,
   // Acciones de la tarjeta
   onToggleExpand, onToggleRole, onDelete, onCreditChange,
   // Secciones
@@ -52,6 +52,12 @@ export default function SubjectCard({
             {sub.name}
           </span>
         )}
+
+        <button onClick={onEditCode} title="Código de la materia (clic para cambiarlo)" aria-label={`Código de ${sub.name}`}
+          style={{ background:"none", border:`1px ${sub.codigo ? "solid" : "dashed"} var(--border-strong)`, borderRadius:"4px", padding:"2px 6px",
+            fontSize:"10px", color:sub.codigo ? "var(--text-tertiary)" : "var(--amber)", cursor:"pointer", flexShrink:0, fontFamily:"inherit" }}>
+          {sub.codigo || "+ código"}
+        </button>
 
         <button onClick={onToggleRole} title="Cambiar tipo"
           style={{ background:isElect ? "var(--purple-bg)" : "var(--amber-bg)",

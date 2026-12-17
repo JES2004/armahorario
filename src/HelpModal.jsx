@@ -1,9 +1,24 @@
 import { useEffect, useRef } from "react";
 
 // Guía de uso: qué hace la aplicación y cómo funciona.
+const PASOS_INFORME = [
+  "Entre a la Intranet y abra Centro de Alumnado.",
+  "En Mis Datos Académicos, elija «Consulte su informe de orientación».",
+  "En Tipo Informe seleccione «Informe de Avance» y pulse Procesar Petición.",
+  "Pulse «Ver Informe en PDF» y descargue el archivo.",
+  "En la pestaña 🎓 Plan pulse «📄 Cargar informe PDF» y elija el archivo descargado.",
+];
+
+export const PasosInforme = () => (
+  <ol style={{ margin: "7px 0 0", paddingLeft: "20px", fontSize: "12px", lineHeight: 1.7, color: "var(--text-secondary)" }}>
+    {PASOS_INFORME.map(t => <li key={t}>{t}</li>)}
+  </ol>
+);
+
 const TOPICS = [
   ["🚀 Primeros pasos", [
-    "En Materias, escriba el nombre y pulse + Añadir, o cargue materias con 🌐 Catálogo o 📁 .txt.",
+    "En Materias, escriba el nombre y el código de 6 dígitos y pulse + Añadir, o cargue materias con 🌐 Catálogo o 📁 .txt.",
+    "El código aparece en cada materia; tóquelo para cambiarlo o para agregarlo si falta.",
     "Para agregar secciones a mano, abra la materia, entre a «Pegar desde PeopleSoft», pegue el HTML del inspector o el texto de la clase y detecte los datos.",
     "Marque cada materia como FIJA (obligatoria) o POSIBLE (electiva).",
     "Abra Horarios para comparar las combinaciones.",
@@ -21,6 +36,25 @@ const TOPICS = [
     "☆ Favorito: guarda las combinaciones que le interesen.",
     "Para cambiar de combinación, use las flechas ← y → del teclado; en el celular, deslice el calendario o use la barra inferior.",
   ]],
+  ["🎓 Plan de la carrera", [
+    "Elija el programa, cargue la malla con la clave y suba su informe de avance.",
+    "Verá el avance con porcentajes, las materias que faltan, el plan por semestres y el promedio mínimo para evitar la prueba académica.",
+    "Ajuste el tope de créditos (general o por semestre), el promedio esperado, la práctica y las materias de énfasis.",
+    "Los escenarios guardan sus ajustes para comparar planes.",
+  ]],
+  ["🧩 Pensum en bloques", [
+    "Arrastre un bloque a otro semestre, o tóquelo y use «Mover aquí». Para crear un semestre, llévelo a «+ Nuevo semestre».",
+    "Un semestre que queda vacío se elimina y los siguientes corren.",
+    "Lo que ponga en el semestre actual queda como «Por inscribir».",
+    "«Ocultar las aprobadas» también oculta los semestres pasados.",
+    "Las flechas muestran los prerrequisitos; en rojo, los que no se cumplen.",
+    "Puede añadir electivas y complementarias propias con código, nombre y créditos.",
+  ]],
+  ["📅 Del plan al horario", [
+    "Pulse «Armar horario» en un semestre del plan o del pensum.",
+    "Revise qué materias están en el catálogo. Si alguna no se encuentra, enlácela a mano; el enlace queda recordado.",
+    "Al generar, las demás materias cargadas quedan en pausa y puede reactivarlas desde Horarios.",
+  ]],
   ["🧰 Otras funciones", [
     "Horario manual: elija las secciones usted mismo y revise los choques.",
     "Compañero: cada uno exporta su horario y, al cargar el otro, se puede ordenar por tiempo libre compartido.",
@@ -31,7 +65,8 @@ const TOPICS = [
   ["💾 Sus datos", [
     "Todo se guarda únicamente en este navegador.",
     "Use 💾 para descargar un respaldo y 📂 para restaurarlo en otro equipo o navegador.",
-    "Solo el catálogo necesita internet. Está cifrado y pide una clave la primera vez.",
+    "El catálogo, la malla y el lector de PDF necesitan internet. Catálogo y malla están cifrados y piden una clave la primera vez.",
+    "El informe de avance se lee en su navegador, no se envía ni se guarda.",
   ]],
 ];
 
@@ -64,6 +99,10 @@ export default function HelpModal({ onClose }) {
             </ul>
           </details>
         ))}
+        <details style={{ borderTop:"1px solid var(--border-default)", padding:"9px 0" }}>
+          <summary style={{ cursor:"pointer", fontSize:"13px", fontWeight:700 }}>📄 Descargar el informe de avance</summary>
+          <PasosInforme />
+        </details>
         <button type="button" onClick={close}
           style={{ width:"100%", marginTop:"8px", background:"var(--amber)", border:"none", borderRadius:"7px",
             padding:"10px", color:"var(--on-accent)", fontWeight:700, cursor:"pointer",
