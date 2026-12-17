@@ -1,7 +1,7 @@
 // Informe de cobertura de un semestre del plan: qué materias están en el catálogo antes de pasarlas al generador
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchCatalog, parseLibraryFile, LS_KEYS, loadLS, saveLS } from "./utils.js";
-import { juntarMaterias, cubrir, sugerencias, esId } from "./enlace.js";
+import { fetchCatalog, parseLibraryFile, LS_KEYS, loadLS, saveLS, normalizarCodigo } from "./utils.js";
+import { juntarMaterias, cubrir, sugerencias } from "./enlace.js";
 import { boton, botonMini, campo, titulo, Aviso, Insignia, NOMBRE_TIPO } from "./planUI.jsx";
 import KeyModal from "./KeyModal.jsx";
 
@@ -130,8 +130,8 @@ function BloqueNuevo({ pendiente, pool, usados, onAgregar }) {
   const [nombre, setNombre] = useState("");
   const [codigo, setCodigo] = useState("");
   const [creditos, setCreditos] = useState(String(Math.min(3, pendiente.creditos)));
-  const id = codigo.trim();
-  const valido = nombre && esId(id) && !usados.has(id) && Number(creditos) > 0;
+  const id = normalizarCodigo(codigo.trim());
+  const valido = nombre && id && !usados.has(id) && Number(creditos) > 0;
   const elegir = n => { setNombre(n); setCodigo(pool.find(p => p.nombre === n)?.codigo || ""); };
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "4px" }}>
@@ -139,10 +139,10 @@ function BloqueNuevo({ pendiente, pool, usados, onAgregar }) {
         <option value="">Elegir materia del catálogo…</option>
         {sugerencias(pool, "").map(p => <option key={p.nombre} value={p.nombre}>{p.nombre}</option>)}
       </select>
-      <input aria-label="Código de 6 dígitos" placeholder="Código (6 dígitos)" inputMode="numeric" maxLength={6} value={codigo} onChange={e => setCodigo(e.target.value)} style={{ ...campo, width: "120px", fontSize: "11px" }} />
+      <input aria-label="Código de la materia del bloque" placeholder="Código" inputMode="numeric" maxLength={6} value={codigo} onChange={e => setCodigo(e.target.value)} style={{ ...campo, width: "120px", fontSize: "11px" }} />
       <input aria-label="Créditos" type="number" min="1" max="12" value={creditos} onChange={e => setCreditos(e.target.value)} style={{ ...campo, width: "60px", fontSize: "11px" }} />
       <button type="button" style={botonMini} disabled={!valido} onClick={() => onAgregar({ tipo: pendiente.tipo, codigo: id, nombre, creditos: Math.round(Number(creditos)) })}>Agregar como bloque</button>
-      {esId(id) && usados.has(id) && <span style={gris}>Ese código ya está en el semestre.</span>}
+      {usados.has(id) && <span style={gris}>Ese código ya está en el semestre.</span>}
     </div>
   );
 }

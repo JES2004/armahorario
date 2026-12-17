@@ -232,6 +232,18 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
     { nombre: "En el plan", valor: f.enPlan, color: AVANCE.plan }, { nombre: "Sin cubrir", valor: f.falta, color: AVANCE.falta },
   ];
 
+  // Todo lo inscrito este semestre (no solo núcleo), con el componente que le da su color
+  const enCursoItems = !plan ? [] : ordenarItems(estado.cursos.filter(c => c.estado === "en curso").map(c => ({
+    codigo: c.alterno?.codigo ?? c.codigo,
+    nombre: c.alterno?.nombre ?? estado.enCurso.find(m => m.codigo === c.codigo)?.nombre ?? c.nombre,
+    creditos: c.creditos,
+    tipo: reglas.practica.prepractica.patron.test(c.nombre || "") ? "prepractica"
+      : reglas.practica.patron.test(c.nombre || "") ? "practica" : c.componente || "electivas",
+  })));
+  const delSemestre = [...enCursoItems, ...(plan?.actual?.items || [])];
+  const cargaActual = delSemestre.reduce((s, i) => s + i.creditos, 0);
+  const topeActual = plan ? Number(topesSemProg[plan.resumen.cursados]) || Number(pref.tope) : 0;
+
   // Materias del semestre elegido, separadas entre las que tienen código y las pendientes de definir
   const semestreArmar = (() => {
     if (armar === null || !plan) return null;
@@ -471,9 +483,9 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
               </table>
             </div>
           )}
-          {estado.enCurso.length > 0 && (
+          {enCursoItems.length > 0 && (
             <p style={{ margin: "8px 0 0", fontSize: "11px", lineHeight: 1.6, color: "var(--text-tertiary)" }}>
-              En curso, que se asumen aprobadas al terminar el periodo: {estado.enCurso.map(m => m.nombre).join(", ")}.
+              En curso, que se asumen aprobadas al terminar el periodo: {enCursoItems.map(m => m.nombre).join(", ")}.
             </p>
           )}
         </div>
@@ -493,13 +505,22 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
         <p style={{ margin: "0 0 2px", fontSize: "11px", color: "var(--text-tertiary)" }}>Use ⇄ en una materia para moverla a otro semestre. El plan acomoda el resto y avisa si algo deja de cumplirse.</p>
         <Leyenda items={Object.keys(NOMBRE_TIPO).map(t => [COLOR_TIPO[t], NOMBRE_TIPO[t]])} />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))", gap: "10px", margin: "8px 0 12px" }}>
-          {estado.enCurso.length > 0 && (
+          {enCursoItems.length > 0 && (
             <div style={{ ...caja, marginBottom: 0, borderStyle: "dashed" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: "6px", marginBottom: "6px" }}>
                 <strong style={{ fontSize: "13px" }}>En curso · Semestre {plan.resumen.cursados}</strong>
-                <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{estado.enCurso.reduce((s, m) => s + m.creditos, 0) + (plan.actual?.extra || 0)} cr</span>
+                <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{cargaActual} de {topeActual} cr · {pct(cargaActual, topeActual)}</span>
               </div>
-              {estado.enCurso.map(m => <div key={m.codigo} style={{ fontSize: "12px", padding: "2px 0" }}>{m.nombre} <span style={{ color: "var(--text-tertiary)" }}>· {m.creditos} cr</span></div>)}
+              <Barra alto={9} total={topeActual} marca={malla.topes.normal}
+                segmentos={Object.keys(NOMBRE_TIPO).map(t => ({ nombre: NOMBRE_TIPO[t], color: COLOR_TIPO[t], valor: delSemestre.filter(i => i.tipo === t).reduce((x, i) => x + i.creditos, 0) }))} />
+              <div style={{ marginTop: "6px" }}>
+                {enCursoItems.map((i, k) => (
+                  <div key={i.codigo || k} style={{ display: "flex", justifyContent: "space-between", gap: "8px", fontSize: "12px", padding: "3px 0 3px 8px", marginTop: "2px", borderLeft: `3px solid ${COLOR_TIPO[i.tipo]}` }}>
+                    <span>{i.nombre}{i.tipo === "enfasis" && <span style={{ color: "var(--text-tertiary)" }}> · énfasis</span>}</span>
+                    <span style={{ color: "var(--text-tertiary)", whiteSpace: "nowrap" }}>{i.creditos ? `${i.creditos} cr` : "sin créditos"}</span>
+                  </div>
+                ))}
+              </div>
               {plan.actual && ordenarItems(plan.actual.items).map((i, k) => {
                 const clave = "actual" + (i.codigo || k);
                 return (

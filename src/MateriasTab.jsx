@@ -76,7 +76,7 @@ export default function MateriasTab({
           style={{ ...INP, flex:1, padding:"10px 12px", fontSize:"13px" }}/>
         <input value={newCode} onChange={e => onNewCodeChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
           onKeyDown={e => e.key === "Enter" && onAddSub()}
-          aria-label="Código de la materia" inputMode="numeric" placeholder="Código (6 dígitos)"
+          aria-label="Código de la materia" inputMode="numeric" placeholder="Código"
           style={{ ...INP, width:"140px", padding:"10px 12px", fontSize:"13px" }}/>
         <button onClick={onAddSub}
           style={{ background:"var(--amber)", border:"none", borderRadius:"7px",

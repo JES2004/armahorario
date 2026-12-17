@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import {
   PAL, EMPTY_SF, uid, mergeSections, mergeImport,
   secKey, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
-  exportLibraryTxt, downloadTextFile, separarCodigo, buscarMateria, fetchCatalog, compareByName,
+  exportLibraryTxt, downloadTextFile, separarCodigo, buscarMateria, normalizarCodigo, fetchCatalog, compareByName,
   LS_KEYS, loadLS, saveLS,
 } from "./utils.js";
 import { cifrar, descifrar, estaCifrado } from "./cifrado.js";
@@ -178,19 +178,20 @@ export default function App() {
 
   // ── Handlers: materias ─────────────────────────────────────────────────────
   const handleAddSub = () => {
-    const name = newName.trim(), codigo = newCode.trim();
+    const name = newName.trim(), codigo = normalizarCodigo(newCode.trim());
     if (!name) return setAddMsg("Escriba el nombre de la materia.");
-    if (!/^\d{6}$/.test(codigo)) return setAddMsg("Escriba el código de la materia: son 6 dígitos.");
+    if (!codigo) return setAddMsg("Escriba el código de la materia: hasta 6 dígitos.");
     const otra = subs.find(s => s.codigo === codigo);
     if (otra) return setAddMsg(`El código ${codigo} ya lo tiene «${otra.name}».`);
     setSubs(p => [...p, { id: uid(), name, codigo, color: PAL[p.length % PAL.length], sections: [], role: "core", credits: 0 }]);
     setNewName(""); setNewCode(""); setAddMsg("");
   };
   const editCode = sub => {
-    const codigo = window.prompt(`Código de 6 dígitos de «${sub.name}» (vacío para quitarlo)`, sub.codigo || "")?.trim();
-    if (codigo === undefined) return;
+    const texto = window.prompt(`Código de «${sub.name}», hasta 6 dígitos (vacío para quitarlo)`, sub.codigo || "")?.trim();
+    if (texto === undefined) return;
+    const codigo = normalizarCodigo(texto);
     const otra = codigo && subs.find(s => s.codigo === codigo && s.id !== sub.id);
-    if (codigo && !/^\d{6}$/.test(codigo)) return window.alert("El código debe tener 6 dígitos.");
+    if (texto && !codigo) return window.alert("El código debe tener solo números, máximo 6 dígitos.");
     if (otra) return window.alert(`El código ${codigo} ya lo tiene «${otra.name}».`);
     setSubs(p => p.map(s => s.id === sub.id ? { ...s, codigo: codigo || undefined } : s));
   };

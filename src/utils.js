@@ -236,6 +236,9 @@ export function buscarMateria(subs, { name, codigo }) {
   return porCodigo >= 0 ? porCodigo : subs.findIndex(s => s.name.toLowerCase() === name.toLowerCase() && (!codigo || !s.codigo || s.codigo === codigo));
 }
 
+// Código de materia: hasta 6 dígitos, completado con ceros a la izquierda; "" si no es válido
+export const normalizarCodigo = t => (/^\d{1,6}$/.test(t) ? t.padStart(6, "0") : "");
+
 // «Nombre [000123]» -> { name, codigo }
 export function separarCodigo(titulo) {
   const m = titulo.match(/^(.*?)\s*\[(\d{6})\]\s*$/);
