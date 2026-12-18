@@ -97,6 +97,7 @@ export const LS_KEYS = {
   origen:     "armahorario-origen-plan",
   informe:    "armahorario-informe-avance",
   tab:        "armahorario-tab",
+  vistaPensum: "armahorario-vista-pensum",
 };
 
 export function downloadTextFile(filename, text, type = "text/plain") {

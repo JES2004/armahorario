@@ -1,7 +1,7 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CATEGORIAS, TEXTO_BLOQUE, construirNodos, ordenColumna } from "./pensum.js";
 import { GRUPOS_INSTITUCIONALES } from "./programas.js";
-import { normalizarCodigo } from "./utils.js";
+import { normalizarCodigo, LS_KEYS, loadLS, saveLS } from "./utils.js";
 
 const botonMini = { background: "transparent", border: "1px solid var(--border-strong)", borderRadius: "5px", color: "var(--text-secondary)", cursor: "pointer", fontSize: "11px", lineHeight: 1, padding: "3px 6px", fontFamily: "inherit" };
 const campo = { padding: "6px 7px", borderRadius: "7px", border: "1px solid var(--border-default)", background: "var(--bg-input)", color: "inherit", fontFamily: "inherit", fontSize: "12px" };
@@ -30,10 +30,13 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
   const [sel, setSel] = useState(null);
   const [hover, setHover] = useState(null);
   const [flechas, setFlechas] = useState([]);
-  const [modoFlechas, setModoFlechas] = useState("todas");
+  // La vista (modo de flechas y filtros) se recuerda entre recargas
+  const [vista] = useState(() => loadLS(LS_KEYS.vistaPensum, {}));
+  const [modoFlechas, setModoFlechas] = useState(["todas", "foco", "ninguna"].includes(vista.modoFlechas) ? vista.modoFlechas : "todas");
   const [aviso, setAviso] = useState("");
-  const [sinCeros, setSinCeros] = useState(false);
-  const [sinAprobadas, setSinAprobadas] = useState(false);
+  const [sinCeros, setSinCeros] = useState(vista.sinCeros === true);
+  const [sinAprobadas, setSinAprobadas] = useState(vista.sinAprobadas === true);
+  useEffect(() => { saveLS(LS_KEYS.vistaPensum, { modoFlechas, sinCeros, sinAprobadas }); }, [modoFlechas, sinCeros, sinAprobadas]);
   const [form, setForm] = useState({ tipo: "electivas", codigo: "", nombre: "", creditos: "3", semestre: String(plan.resumen.primerSemestre) });
   const refs = useRef({});
   const colRefs = useRef({});
