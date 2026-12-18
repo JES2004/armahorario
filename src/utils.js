@@ -95,6 +95,7 @@ export const LS_KEYS = {
   dataKey:    "armahorario-data-key",
   planificador: "armahorario-planificador",
   origen:     "armahorario-origen-plan",
+  informe:    "armahorario-informe-avance",
 };
 
 export function downloadTextFile(filename, text, type = "text/plain") {
@@ -114,6 +115,10 @@ export function loadLS(key, fallback) {
 
 export function saveLS(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sandbox u otro bloqueo: ignorar */ }
+}
+
+export function removeLS(key) {
+  try { localStorage.removeItem(key); } catch { /* ignorar */ }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

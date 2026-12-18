@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchMalla, leerInforme, LS_KEYS, loadLS, saveLS, normalizeText } from "./utils.js";
+import { fetchMalla, leerInforme, LS_KEYS, loadLS, saveLS, removeLS, normalizeText } from "./utils.js";
 import { estadoDeMalla } from "./informe.js";
 import { planificar, opcionesTope, etiquetaTope } from "./planificador.js";
 import { PROGRAMAS, reglasDe } from "./programas.js";
@@ -16,9 +16,10 @@ const pct = (v, total) => `${total ? Math.round((v / total) * 100) : 0} %`;
 const LISTA_PROGRAMAS = Object.values(PROGRAMAS);
 const TOPES_BASE = [10, 20, 21, 22, 23, 24];
 
-// Memoria de la sesión: se pierde al cerrar o recargar la página. El PDF y los datos del
-// informe nunca se guardan en disco ni se envían a ningún servidor.
-const memoria = { mallas: {}, informe: null };
+// Memoria de la sesión (mallas) y datos del informe ya leídos. El PDF nunca se guarda ni se envía a ningún servidor;
+// del informe solo se conservan en este navegador (LS_KEYS.informe) los cursos, sin nombre ni identificación.
+const informeGuardado = () => { const g = loadLS(LS_KEYS.informe, null); return g && Array.isArray(g.cursos) ? g : null; };
+const memoria = { mallas: {}, informe: informeGuardado() };
 
 // Los ajustes de un plan (lo único que se guarda en un escenario) se traducen a opciones del planificador
 const numeroValido = v => { const n = Number(String(v).replace(",", ".")); return String(v) !== "" && n >= 0 && n <= 5 ? n : undefined; };
@@ -79,12 +80,13 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
     try {
       const inf = await leerInforme(archivo);
       memoria.informe = inf;
+      saveLS(LS_KEYS.informe, inf);
       setInforme(inf);
     } catch (err) {
       setMensaje({ nivel: "error", texto: err.message || "No se pudo leer el PDF." });
     } finally { setOcupado(false); }
   };
-  const olvidarInforme = () => { memoria.informe = null; setInforme(null); };
+  const olvidarInforme = () => { memoria.informe = null; removeLS(LS_KEYS.informe); setInforme(null); };
 
   const enfasisPropias = useMemo(() => pref.enfasis?.[pref.programa] || [], [pref.enfasis, pref.programa]);
   const reglas = useMemo(() => reglasDe(pref.programa), [pref.programa]);
@@ -333,7 +335,7 @@ export default function PlanificadorTab({ subs, skipClosed, onArmar }) {
         )}
         <p style={{ margin: "8px 0 0", fontSize: "11px", lineHeight: 1.6, color: "var(--text-tertiary)" }}>
           El informe de avance se procesa en este navegador. No se envía a ningún servidor, no se guarda el PDF y no se conserva el nombre ni la identificación.
-          Los datos del informe se borran al cerrar o recargar la página.
+          Los cursos y las notas se recuerdan solo en este navegador para no cargar el informe cada vez; use «Olvidar informe» para borrarlos.
         </p>
         <details style={{ marginTop: "6px", fontSize: "12px", color: "var(--text-secondary)" }}>
           <summary style={{ cursor: "pointer" }}>¿Cómo descargar el informe de avance?</summary>

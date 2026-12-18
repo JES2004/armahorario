@@ -44,6 +44,16 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
   const visiblesNodos = nodos.filter(n => !oculto(n));
   const numeroDeKey = new Map(nodos.map(n => [n.key, n.numero]));
   const foco = hover || sel;
+  // Prerrequisitos de la materia en foco, y los de esos prerrequisitos, hasta el principio de la cadena
+  const cadena = useMemo(() => {
+    const previos = new Set();
+    const pila = foco ? [foco] : [];
+    while (pila.length) {
+      const k = pila.pop();
+      for (const a of aristas) if (a.hacia === k && !previos.has(a.desde)) { previos.add(a.desde); pila.push(a.desde); }
+    }
+    return previos;
+  }, [foco, aristas]);
 
   // Lo pendiente puede ir al semestre actual si hay materias en curso (aún no inscritas que se verán este periodo)
   const primero = plan.actual ? cursados : cursados + 1;
@@ -136,7 +146,7 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
     return () => { ro.disconnect(); window.removeEventListener("resize", calcular); };
   }, [aristas, nodos, sinCeros, sinAprobadas, ocultas]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const visibles = flechas.filter(f => modoFlechas === "todas" || (modoFlechas === "foco" && foco && (f.desde === foco || f.hacia === foco)));
+  const visibles = flechas.filter(f => modoFlechas === "todas" || (modoFlechas === "foco" && foco && (f.desde === foco || f.hacia === foco || (cadena.has(f.desde) && cadena.has(f.hacia)))));
   // La última columna es la zona para crear un semestre. Sin aprobadas se ocultan los semestres pasados
   // y nunca se muestran semestres sin materias (salvo el actual)
   const columnasLista = Array.from({ length: columnas }, (_, i) => i + 1)
@@ -220,7 +230,7 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
                 )}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: `${HUECO / 2}px` }}>
-                  {items.map(x => <Bloque key={x.key} x={x} sel={sel === x.key} resaltado={foco && (foco === x.key || flechas.some(f => (f.desde === foco && f.hacia === x.key) || (f.hacia === foco && f.desde === x.key)))}
+                  {items.map(x => <Bloque key={x.key} x={x} sel={sel === x.key} resaltado={foco && (foco === x.key || cadena.has(x.key) || aristas.some(a => a.desde === foco && a.hacia === x.key))}
                     refs={refs} onSel={() => setSel(sel === x.key ? null : x.key)} onHover={setHover} />)}
                 </div>
               </div>

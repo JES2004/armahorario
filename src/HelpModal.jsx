@@ -68,7 +68,7 @@ const TOPICS = [
     "Todo se guarda únicamente en este navegador.",
     "Use 💾 para descargar un respaldo y 📂 para restaurarlo en otro equipo o navegador.",
     "El catálogo, la malla y el lector de PDF necesitan internet. Catálogo y malla están cifrados y piden una clave la primera vez.",
-    "El informe de avance se lee en su navegador, no se envía ni se guarda.",
+    "El informe de avance se lee en su navegador y no se envía a ningún servidor. Sus cursos y notas (sin nombre ni identificación) se recuerdan solo en este navegador; «Olvidar informe» los borra, y no van en el respaldo.",
   ]],
 ];
 
