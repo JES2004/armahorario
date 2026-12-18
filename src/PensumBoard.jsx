@@ -146,7 +146,11 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
     return () => { ro.disconnect(); window.removeEventListener("resize", calcular); };
   }, [aristas, nodos, sinCeros, sinAprobadas, ocultas]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const visibles = flechas.filter(f => modoFlechas === "todas" || (modoFlechas === "foco" && foco && (f.desde === foco || f.hacia === foco || (cadena.has(f.desde) && cadena.has(f.hacia)))));
+  // Flechas de la cadena: las que entran o salen de la materia en foco y las que unen sus prerrequisitos entre sí
+  const enCadena = f => !!foco && (f.desde === foco || f.hacia === foco || (cadena.has(f.desde) && cadena.has(f.hacia)));
+  // Las de la cadena se dibujan al final para que queden encima de las demás
+  const visibles = flechas.filter(f => modoFlechas === "todas" || (modoFlechas === "foco" && enCadena(f)))
+    .sort((a, b) => Number(enCadena(a)) - Number(enCadena(b)));
   // La última columna es la zona para crear un semestre. Sin aprobadas se ocultan los semestres pasados
   // y nunca se muestran semestres sin materias (salvo el actual)
   const columnasLista = Array.from({ length: columnas }, (_, i) => i + 1)
@@ -244,10 +248,10 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
               ))}
             </defs>
             {visibles.map((f, i) => {
-              const activa = foco && (f.desde === foco || f.hacia === foco);
+              const activa = enCadena(f);
               const color = f.malo ? "var(--red)" : (CATEGORIAS[f.cat] || CATEGORIAS.otra).borde;
               return <path key={i} d={f.trazo} fill="none" markerEnd={`url(#ah-flecha-${f.malo ? "mal" : (CATEGORIAS[f.cat] ? f.cat : "otra")})`} strokeDasharray={f.alterno ? "4 3" : undefined}
-                style={{ stroke: color, strokeWidth: activa ? 2.6 : 1.5, opacity: activa || f.malo ? 1 : 0.7 }} />;
+                style={{ stroke: color, strokeWidth: activa ? 2.6 : 1.5, opacity: activa || f.malo ? 1 : foco ? 0.25 : 0.7 }} />;
             })}
           </svg>
         </div>
