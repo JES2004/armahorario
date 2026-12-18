@@ -392,10 +392,11 @@ export function sharedFreeMinutes(friendSlots, mySlots) {
 // versión anterior (comprobado con datos sintéticos).
 const _ND = DAYS.length + 1; // el último lugar agrupa días desconocidos (no deberían existir)
 const _dMin = new Int32Array(_ND), _dMax = new Int32Array(_ND);
-export function computeComboScore(combo, friendSlots) {
+export function computeComboScore(combo, friendSlots, n = combo.length) {
   _dMin.fill(1e9); _dMax.fill(-1);
   let weeklyMinutes = 0, minStartMin = Infinity, maxEndMin = -Infinity, nSlots = 0, noClassroomCount = 0;
-  for (const sec of combo) {
+  for (let i = 0; i < n; i++) {
+    const sec = combo[i];
     if (!sec.classroom || !sec.classroom.trim()) noClassroomCount++;
     for (const sl of sec.slots) {
       const st = toMin(sl.start), en = toMin(sl.end);
@@ -421,7 +422,7 @@ export function computeComboScore(combo, friendSlots) {
     freeDays: DAYS.length - totalDays,
     // Secciones sin salón físico asignado (vacío en PeopleSoft = virtual o aún sin definir).
     noClassroomCount,
-    sharedFree: friendSlots?.length ? sharedFreeMinutes(friendSlots, combo.flatMap(s => s.slots)) : 0,
+    sharedFree: friendSlots?.length ? sharedFreeMinutes(friendSlots, combo.slice(0, n).flatMap(s => s.slots)) : 0,
   };
 }
 
@@ -474,10 +475,14 @@ export function puntuarCombos(combos, friendSlots) {
 }
 
 // Etapa 2: ordena con los puntajes ya calculados. No modifica `scored`.
-export function ordenarCombos(scored, sortMode, customKeys) {
-  const keys = sortMode === "custom" && customKeys?.length
+export function clavesDeOrden(sortMode, customKeys) {
+  return sortMode === "custom" && customKeys?.length
     ? customKeys.filter(c => c?.key).map(c => [c.key, c.dir || "asc"])
     : (SORT_KEYS[sortMode] || SORT_KEYS.compact);
+}
+
+export function ordenarCombos(scored, sortMode, customKeys) {
+  const keys = clavesDeOrden(sortMode, customKeys);
   return scored.slice().sort((a, b) => compareScores(a.score, b.score, keys)).map(x => x.combo);
 }
 
@@ -486,6 +491,71 @@ export function ordenarCombos(scored, sortMode, customKeys) {
 export function sortCombosByScore(combos, sortMode, friendSlots, customKeys) {
   const { scored, scoreMap } = puntuarCombos(combos, friendSlots);
   return { sortedCombos: ordenarCombos(scored, sortMode, customKeys), scoreMap };
+}
+
+// Búsqueda de las mejores combinaciones cuando hay más de las que caben en el tope.
+// El recorrido en profundidad común se queda con las primeras 25.000 que encuentra, que
+// favorecen las primeras secciones de la primera materia. Aquí se hace ramificación y poda:
+// se conserva un montículo con las `k` mejores según el orden elegido y se descarta una rama
+// cuando su criterio principal ya es peor que el de la k-ésima. La poda solo se aplica si ese
+// criterio no puede mejorar al añadir secciones (días, horas de fin, aula, minutos semanales,
+// días libres, tiempo compartido, hora de inicio tardía); si no, solo se recorre dentro del presupuesto.
+// `maxNodos` fija el costo máximo (determinista): si se agota, el resultado es una buena aproximación.
+const _CRITERIO_MONOTONO = { span: "asc", totalDays: "asc", maxEndMin: "asc", noClassroomCount: "asc",
+  weeklyMinutes: "asc", freeDays: "desc", sharedFree: "desc", minStartMin: "desc" };
+
+export function mejoresCombos(pools, keys, friendSlots, { k = 5000, maxNodos = 100000 } = {}) {
+  const n = pools.length;
+  if (!n || pools.some(p => !p.length) || !keys.length) return { combos: [], completo: true };
+  const [kp, dp] = keys[0];
+  const poda = _CRITERIO_MONOTONO[kp] === dp;
+  if (kp === "sharedFree") maxNodos = Math.floor(maxNodos / 4); // cada nodo cuesta más al calcular el tiempo compartido
+  const orden = pools.map((_, i) => i).sort((a, b) => pools[a].length - pools[b].length); // primero las materias con menos opciones
+  const ps = pools.map(p => p
+    .map(sec => ({ sec, v: computeComboScore([sec], null)[kp] ?? 0 }))
+    .sort((a, b) => dp === "asc" ? a.v - b.v : b.v - a.v)   // primero las secciones más prometedoras
+    .map(x => x.sec));
+  const peor = (a, b) => { const c = compareScores(a.score, b.score, keys); return c > 0 || (c === 0 && a.seq > b.seq); };
+  const heap = []; let seq = 0;
+  const subir = i => { while (i > 0) { const p = (i - 1) >> 1; if (!peor(heap[i], heap[p])) break; [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } };
+  const bajar = i => { for (;;) { let m = i; const l = 2 * i + 1, r = l + 1;
+    if (l < heap.length && peor(heap[l], heap[m])) m = l;
+    if (r < heap.length && peor(heap[r], heap[m])) m = r;
+    if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } };
+  const combo = new Array(n), prefijo = [];
+  let nodos = 0, agotado = false, usado = 0n;
+  const descartable = () => {
+    if (!poda || heap.length < k) return false;
+    const b = computeComboScore(prefijo, kp === "sharedFree" ? friendSlots : null)[kp];
+    if (b == null) return false;
+    const w = heap[0].score[kp];
+    return dp === "asc" ? b > w : b < w; // estricto: los empates se siguen explorando
+  };
+  function ir(d) {
+    const i = orden[d];
+    for (const sec of ps[i]) {
+      if ((sec.weekMask & usado) !== 0n) continue;
+      if (++nodos > maxNodos) { agotado = true; return; }
+      combo[i] = sec; prefijo.push(sec);
+      if (d === n - 1) {
+        const it = { combo: combo.slice(), score: computeComboScore(combo, friendSlots), seq: seq++ };
+        if (heap.length < k) { heap.push(it); subir(heap.length - 1); }
+        else if (peor(heap[0], it)) { heap[0] = it; bajar(0); }
+      } else if (!descartable()) { const antes = usado; usado |= sec.weekMask; ir(d + 1); usado = antes; }
+      prefijo.pop();
+      if (agotado) return;
+    }
+  }
+  ir(0);
+  heap.sort((a, b) => peor(a, b) ? 1 : -1);
+  return { combos: heap.map(x => x.combo), completo: !agotado };
+}
+
+// Une listas de combinaciones sin repetir (por clave de secciones); la primera lista va primero.
+export function fusionarCombos(...listas) {
+  const vistas = new Set(), out = [];
+  for (const lista of listas) for (const c of lista) { const k = comboKey(c); if (!vistas.has(k)) { vistas.add(k); out.push(c); } }
+  return out;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

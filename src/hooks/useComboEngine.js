@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useDeferredValue } from "react";
 import {
   toMin, secKey, computeWeekMask, backtrackCombos,
-  puntuarCombos, ordenarCombos, fmtTime, clashesWithCombo,
+  puntuarCombos, ordenarCombos, clavesDeOrden, mejoresCombos, fusionarCombos, fmtTime, clashesWithCombo,
   LS_KEYS, loadLS, saveLS,
 } from "../utils.js";
 
@@ -38,7 +38,7 @@ export function useComboEngine({ subs, prefs, friendSlots, lockedSecs, skipClose
     const lunchToMin   = lunchOn ? toMin(lunchTo)   : 0;
 
     const generate = subjects => {
-      if (!subjects.length) return { combos: [], truncated: false };
+      if (!subjects.length) return { combos: [], truncated: false, pools: [] };
       const pools = subjects.map(s => {
         const locked   = lockedSecs[s.id];
         const excluded = new Set(excludedSecs[s.id] || []);
@@ -55,24 +55,32 @@ export function useComboEngine({ subs, prefs, friendSlots, lockedSecs, skipClose
           weekMask: computeWeekMask(sec.slots),
         }));
       });
-      return backtrackCombos(pools);
+      return { ...backtrackCombos(pools), pools };
     };
 
     const all = generate(coreSubs);
-    if (all.combos.length > 0) return { combos: all.combos, exSub: null, truncated: all.truncated };
+    if (all.combos.length > 0) return { combos: all.combos, exSub: null, truncated: all.truncated, pools: all.pools };
     if (coreSubs.length < 2)  return vacio;
 
     // Fallback: excluir una materia a la vez y ver cuál genera más combos (sin puntuar ni ordenar en cada intento)
-    let best = { combos: [], sub: null, truncated: false };
+    let best = { combos: [], sub: null, truncated: false, pools: null };
     for (const sub of coreSubs) {
       const c = generate(coreSubs.filter(s => s.id !== sub.id));
-      if (c.combos.length > best.combos.length) best = { combos: c.combos, sub, truncated: c.truncated };
+      if (c.combos.length > best.combos.length) best = { combos: c.combos, sub, truncated: c.truncated, pools: c.pools };
     }
-    if (best.sub && best.combos.length > 0) return { combos: best.combos, exSub: best.sub, truncated: best.truncated };
+    if (best.sub && best.combos.length > 0) return { combos: best.combos, exSub: best.sub, truncated: best.truncated, pools: best.pools };
     return vacio;
   }, [coreSubs, minStart, maxEnd, lunchOn, lunchFrom, lunchTo, lockedSecs, skipClosed, excludedSecs]);
 
-  const scoreData = useMemo(() => puntuarCombos(genData.combos, friendSlots), [genData.combos, friendSlots]);
+  // Si hay más combinaciones que el tope, se buscan además las mejores según el orden elegido
+  // y se ponen primero; el resto del recorrido se conserva (favoritas, números de la lista).
+  const candidatas = useMemo(() => {
+    if (!genData.truncated || !genData.pools) return genData.combos;
+    const keys = clavesDeOrden(prefs.sort, prefs.customSortKeys);
+    return fusionarCombos(mejoresCombos(genData.pools, keys, friendSlots).combos, genData.combos);
+  }, [genData, prefs.sort, prefs.customSortKeys, friendSlots]);
+
+  const scoreData = useMemo(() => puntuarCombos(candidatas, friendSlots), [candidatas, friendSlots]);
   const combos = useMemo(() => ordenarCombos(scoreData.scored, prefs.sort, prefs.customSortKeys),
     [scoreData, prefs.sort, prefs.customSortKeys]);
   const { scoreMap } = scoreData;

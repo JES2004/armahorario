@@ -96,7 +96,7 @@ export default function HorariosTab({
               Hay demasiadas combinaciones posibles
             </div>
             <div style={{ fontSize:"11px", color:"var(--text-secondary)", marginTop:"2px" }}>
-              Se muestran las primeras 25.000 para no congelar el navegador. Ancla secciones (🔒)
+              Se muestran hasta 25.000, con las mejores según el orden elegido al principio (búsqueda acotada: puede no ser la óptima). Ancla secciones (🔒)
               o ajusta las preferencias de horario para reducir el número de combinaciones.
             </div>
           </div>
