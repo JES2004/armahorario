@@ -114,7 +114,9 @@ export default function ManualTab({
                 const closed     = /cerr/i.test(sec.status);
                 return (
                   <div key={sec.id} className="sec-card ah-sec"
+                    role="button" tabIndex={0} aria-pressed={isSel}
                     onClick={() => onToggleManualSelect(sub.id, secKey(sec))}
+                    onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggleManualSelect(sub.id, secKey(sec)); } }}
                     style={{
                       background: isSel ? `${sub.color}22` : wouldCl ? "var(--red-bg-2)" : "var(--bg-app)",
                       border:`2px ${closed ? "dashed" : "solid"} ${isSel ? sub.color : isClashing ? "var(--red)" : wouldCl ? "var(--red-40)" : "var(--border-default)"}`,

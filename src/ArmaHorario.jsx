@@ -557,7 +557,8 @@ export default function App() {
     <div style={{ fontFamily: "'Outfit','DM Sans',system-ui,sans-serif", backgroundColor: "var(--bg-app)", minHeight: "100vh", color: "var(--text-primary)" }}>
       <style>{`
 ${THEME_CSS}
-*{box-sizing:border-box} input,select,textarea{outline:none}
+*{box-sizing:border-box} input:focus:not(:focus-visible),select:focus:not(:focus-visible),textarea:focus:not(:focus-visible){outline:none}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 ::-webkit-scrollbar{width:4px;height:4px} ::-webkit-scrollbar-track{background:var(--border-subtle)}
 ::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:2px}
 button{transition:opacity .12s} button:hover:not(:disabled){opacity:.82}
@@ -569,7 +570,7 @@ body{transition:background-color .2s}
 ${MOBILE_CSS}`}</style>
 
       {/* Cabecera */}
-      <div className="ah-header" style={{ borderBottom: "1px solid var(--border-subtle)", padding: "13px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
+      <header className="ah-header" style={{ borderBottom: "1px solid var(--border-subtle)", padding: "13px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
         <div>
           <h1 style={{ margin: 0, fontSize: "17px", fontWeight: 900, letterSpacing: "-0.02em" }}>
             <span style={{ color: "var(--amber)" }}>◈</span> ArmaHorario
@@ -579,7 +580,7 @@ ${MOBILE_CSS}`}</style>
         <div className="ah-header-actions" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
           <div className="ah-tabs" style={{ display: "flex", background: "var(--bg-surface)", borderRadius: "7px", padding: "3px", gap: "2px" }}>
             {[["m", "📚 Materias"], ["h", "📅 Horarios"], ["a", "✏️ Manual"], ["p", "🎓 Plan"]].map(([t, label]) => (
-              <button key={t} onClick={() => setTab(t)}
+              <button key={t} onClick={() => setTab(t)} aria-current={tab === t ? "page" : undefined}
                 style={{ padding: "5px 12px", borderRadius: "5px", border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: "11px", fontWeight: 600, backgroundColor: tab === t ? "var(--border-default)" : "transparent", color: tab === t ? "var(--text-primary)" : "var(--text-tertiary)" }}>
                 {label}
                 {t === "h" && comboHook.combos.length > 0 && (
@@ -604,10 +605,10 @@ ${MOBILE_CSS}`}</style>
           <button onClick={projectHook.openImport} title="Importar un respaldo de proyecto"
             style={{ background: "var(--bg-surface)", border: "1px solid var(--border-default)", borderRadius: "7px", padding: "7px 9px", color: "var(--text-muted)", cursor: "pointer", fontSize: "14px", lineHeight: 1 }}>📂</button>
         </div>
-      </div>
+      </header>
 
       {/* Contenido por pestaña */}
-      <div className="ah-main" style={{ padding: "14px 18px", maxWidth: "860px", margin: "0 auto" }}>
+      <main className="ah-main" style={{ padding: "14px 18px", maxWidth: "860px", margin: "0 auto" }}>
         {tab === "m" && (
           <MateriasTab
             displaySubs={displaySubs} exSub={comboHook.exSub}
@@ -691,7 +692,7 @@ ${MOBILE_CSS}`}</style>
           />
         )}
         {tab === "p" && <PlanificadorTab subs={subs} skipClosed={skipClosed} onArmar={armarHorario} />}
-      </div>
+      </main>
 
       {exportModal && (
         <ExportModal json={exportModal} copied={copiedExport} onClose={closeExportModal} onCopy={copyExport} />

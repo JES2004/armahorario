@@ -37,7 +37,7 @@ export default function SubjectCard({
       <div className="ah-sub-head" style={{ display:"flex", alignItems:"center", padding:"10px 13px", gap:"8px" }}>
         <div style={{ width:"9px", height:"9px", borderRadius:"2px",
           backgroundColor:sub.color, flexShrink:0, cursor:"pointer" }}
-          onClick={onToggleExpand}/>
+          aria-hidden="true" onClick={onToggleExpand}/>
 
         {isEditingName ? (
           <input autoFocus className="ah-sub-name" value={editNameValue}
@@ -47,8 +47,10 @@ export default function SubjectCard({
             style={{ ...INP, flex:1, padding:"3px 8px", fontSize:"13px", fontWeight:600 }}/>
         ) : (
           <span className="ah-sub-name" style={{ fontWeight:600, flex:1, fontSize:"13px", cursor:"pointer" }}
+            role="button" tabIndex={0} aria-expanded={isExpanded}
             onClick={onToggleExpand} onDoubleClick={onStartEditName}
-            title="Doble clic para renombrar">
+            onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggleExpand(); } else if (e.key === "F2") { e.preventDefault(); onStartEditName(); } }}
+            title="Doble clic o F2 para renombrar">
             {sub.name}
           </span>
         )}

@@ -202,7 +202,7 @@ export default function HorariosTab({
               <label style={{ fontSize:"10px", color:"var(--text-tertiary)", display:"block", marginBottom:"3px" }}>
                 Primera clase no antes de
               </label>
-              <input type="time" value={prefs.minStart}
+              <input type="time" aria-label="Primera clase no antes de" value={prefs.minStart}
                 onChange={e => setPrefs(p => ({ ...p, minStart:e.target.value }))}
                 style={{ ...INP, width:"100%" }}/>
             </div>
@@ -210,7 +210,7 @@ export default function HorariosTab({
               <label style={{ fontSize:"10px", color:"var(--text-tertiary)", display:"block", marginBottom:"3px" }}>
                 Última clase termina antes de
               </label>
-              <input type="time" value={prefs.maxEnd}
+              <input type="time" aria-label="Última clase termina antes de" value={prefs.maxEnd}
                 onChange={e => setPrefs(p => ({ ...p, maxEnd:e.target.value }))}
                 style={{ ...INP, width:"100%" }}/>
             </div>
@@ -220,7 +220,7 @@ export default function HorariosTab({
             <label style={{ fontSize:"10px", color:"var(--text-tertiary)", display:"block", marginBottom:"3px" }}>
               Ordenar por
             </label>
-            <select value={prefs.sort}
+            <select aria-label="Ordenar por" value={prefs.sort}
               onChange={e => setPrefs(p => ({ ...p, sort:e.target.value }))}
               style={{ ...INP, width:"100%" }}>
               <option value="compact">Más compacto (menos baches en el día)</option>
@@ -244,7 +244,7 @@ export default function HorariosTab({
                 return (
                   <div key={i} style={{ display:"grid", gridTemplateColumns:"20px 1fr auto", gap:"6px", alignItems:"center" }}>
                     <span style={{ fontSize:"10px", color:"var(--text-tertiary)", textAlign:"center", fontWeight:700 }}>{i+1}º</span>
-                    <select value={entry.key}
+                    <select aria-label={`Criterio ${i+1}`} value={entry.key}
                       onChange={e => setPrefs(p => {
                         const next = [{...(p.customSortKeys?.[0]||{key:"span",dir:"asc"})},{...(p.customSortKeys?.[1]||{key:"totalDays",dir:"asc"})},{...(p.customSortKeys?.[2]||{key:"avgStartMin",dir:"asc"})}];
                         next[i] = { ...next[i], key:e.target.value };
@@ -258,7 +258,7 @@ export default function HorariosTab({
                         next[i] = { ...next[i], dir: next[i].dir==="asc" ? "desc" : "asc" };
                         return { ...p, customSortKeys:next };
                       })}
-                      title="Clic para cambiar la dirección"
+                      title="Clic para cambiar la dirección" aria-label={`Dirección del criterio ${i+1}: ${entry.dir==="asc" ? "ascendente" : "descendente"}`}
                       style={{ background:"var(--border-default)", border:"1px solid var(--border-strong)",
                         borderRadius:"5px", padding:"6px 9px", color:"var(--text-muted)",
                         cursor:"pointer", fontFamily:"inherit", fontSize:"10px", fontWeight:700, whiteSpace:"nowrap" }}>
@@ -315,7 +315,7 @@ export default function HorariosTab({
                 <div>
                   <label style={{ fontSize:"10px", color:"var(--text-tertiary)", display:"block",
                     marginBottom:"3px", letterSpacing:"0.06em" }}>LIBRE DESDE</label>
-                  <input type="time" value={prefs.lunchFrom}
+                  <input type="time" aria-label="Hora libre desde" value={prefs.lunchFrom}
                     onChange={e => setPrefs(p => ({ ...p, lunchFrom:e.target.value }))}
                     style={{ ...INP, width:"100%" }}/>
                 </div>
@@ -323,7 +323,7 @@ export default function HorariosTab({
                 <div>
                   <label style={{ fontSize:"10px", color:"var(--text-tertiary)", display:"block",
                     marginBottom:"3px", letterSpacing:"0.06em" }}>LIBRE HASTA</label>
-                  <input type="time" value={prefs.lunchTo}
+                  <input type="time" aria-label="Hora libre hasta" value={prefs.lunchTo}
                     onChange={e => setPrefs(p => ({ ...p, lunchTo:e.target.value }))}
                     style={{ ...INP, width:"100%" }}/>
                 </div>
