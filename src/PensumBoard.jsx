@@ -47,13 +47,14 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
   // Prerrequisitos de la materia en foco, y los de esos prerrequisitos, hasta el principio de la cadena
   const cadena = useMemo(() => {
     const previos = new Set();
-    const pila = foco ? [foco] : [];
+    // Con las flechas en «Ocultas» no se resalta ninguna relación entre materias
+    const pila = foco && modoFlechas !== "ninguna" ? [foco] : [];
     while (pila.length) {
       const k = pila.pop();
       for (const a of aristas) if (a.hacia === k && !previos.has(a.desde)) { previos.add(a.desde); pila.push(a.desde); }
     }
     return previos;
-  }, [foco, aristas]);
+  }, [foco, aristas, modoFlechas]);
 
   // Lo pendiente puede ir al semestre actual si hay materias en curso (aún no inscritas que se verán este periodo)
   const primero = plan.actual ? cursados : cursados + 1;
@@ -234,7 +235,7 @@ export default function PensumBoard({ malla, plan, reglas, tablero, sustitucione
                 )}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: `${HUECO / 2}px` }}>
-                  {items.map(x => <Bloque key={x.key} x={x} sel={sel === x.key} resaltado={foco && (foco === x.key || cadena.has(x.key) || aristas.some(a => a.desde === foco && a.hacia === x.key))}
+                  {items.map(x => <Bloque key={x.key} x={x} sel={sel === x.key} resaltado={foco && (foco === x.key || (modoFlechas !== "ninguna" && (cadena.has(x.key) || aristas.some(a => a.desde === foco && a.hacia === x.key))))}
                     refs={refs} onSel={() => setSel(sel === x.key ? null : x.key)} onHover={setHover} />)}
                 </div>
               </div>

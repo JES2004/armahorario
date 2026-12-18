@@ -33,7 +33,9 @@ export default function App() {
   // ── Estado principal ───────────────────────────────────────────────────────
   const [subs, setSubs]           = useState(() => loadLS(LS_KEYS.subs, []));
   const [prefs, setPrefs]         = useState(() => ({ ...DEFAULT_PREFS, ...loadLS(LS_KEYS.prefs, {}) }));
-  const [tab, setTab]             = useState("m");
+  // La pestaña abierta se recuerda para que al recargar no vuelva a Materias
+  const [tab, setTab]                 = useState(() => { const t = loadLS(LS_KEYS.tab, "m"); return ["m", "h", "a", "p"].includes(t) ? t : "m"; });
+  useEffect(() => { saveLS(LS_KEYS.tab, tab); }, [tab]);
   const [theme, setTheme]         = useState(initialTheme);
   const [skipClosed, setSkipClosed] = useState(() => loadLS(LS_KEYS.skipClosed, true));
   const [lockedSecs, setLockedSecs]   = useState(() => loadLS(LS_KEYS.locked, {}));
