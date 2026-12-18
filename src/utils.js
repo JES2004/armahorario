@@ -96,6 +96,8 @@ export const LS_KEYS = {
   planificador: "armahorario-planificador",
   origen:     "armahorario-origen-plan",
   informe:    "armahorario-informe-avance",
+  vista:      "armahorario-vista",
+  // Claves anteriores de la vista: solo se leen una vez para migrar y luego se borran
   tab:        "armahorario-tab",
   vistaPensum: "armahorario-vista-pensum",
 };
@@ -121,6 +123,17 @@ export function saveLS(key, value) {
 
 export function removeLS(key) {
   try { localStorage.removeItem(key); } catch { /* ignorar */ }
+}
+
+// Preferencias de vista en una sola clave: { tab, pensum: { modoFlechas, sinCeros, sinAprobadas } }
+export function leerVista() {
+  const v = loadLS(LS_KEYS.vista, null);
+  if (v && typeof v === "object") return v;
+  return { tab: loadLS(LS_KEYS.tab, undefined), pensum: loadLS(LS_KEYS.vistaPensum, undefined) };
+}
+export function guardarVista(parche) {
+  saveLS(LS_KEYS.vista, { ...leerVista(), ...parche });
+  removeLS(LS_KEYS.tab); removeLS(LS_KEYS.vistaPensum);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
