@@ -3,7 +3,7 @@ import {
   PAL, EMPTY_SF, uid, mergeSections, mergeImport, reemplazarSecciones,
   secKey, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
   exportLibraryTxt, downloadTextFile, separarCodigo, buscarMateria, normalizarCodigo, fetchCatalog, compareByName,
-  LS_KEYS, loadLS, saveLS, leerVista, guardarVista,
+  LS_KEYS, loadLS, saveLS, leerVista, guardarVista, MAX_ARCHIVO, sanitizarSubs,
 } from "./utils.js";
 import { cifrar, descifrar, estaCifrado } from "./cifrado.js";
 import { THEME_CSS, initialTheme } from "./theme.js";
@@ -31,7 +31,7 @@ const DEFAULT_PREFS = {
 
 export default function App() {
   // ── Estado principal ───────────────────────────────────────────────────────
-  const [subs, setSubs]           = useState(() => loadLS(LS_KEYS.subs, []));
+  const [subs, setSubs]           = useState(() => sanitizarSubs(loadLS(LS_KEYS.subs, [])));
   const [prefs, setPrefs]         = useState(() => ({ ...DEFAULT_PREFS, ...loadLS(LS_KEYS.prefs, {}) }));
   // La pestaña abierta se recuerda para que al recargar no vuelva a Materias
   const [tab, setTab]                 = useState(() => { const t = leerVista().tab; return ["m", "h", "a", "p"].includes(t) ? t : "m"; });
@@ -324,6 +324,7 @@ export default function App() {
   // ── Handlers: importar .txt (uno o varios archivos a la vez) ──────────────
   const handleTxtFile = e => {
     const files = Array.from(e.target.files || []); if (!files.length) return;
+    if (files.some(f => f.size > MAX_ARCHIVO)) { alert("Algún archivo supera los 2 MB y no se importó."); e.target.value = ""; return; }
     Promise.all(files.map(file => new Promise(resolve => {
       const reader = new FileReader();
       reader.onload = ev => resolve(ev.target.result || "");
@@ -405,6 +406,7 @@ export default function App() {
   };
   const handleLibraryFile = e => {
     const file = e.target.files[0]; if (!file) return;
+    if (file.size > MAX_ARCHIVO) { alert("El archivo supera los 2 MB y no se importó."); e.target.value = ""; return; }
     const reader = new FileReader();
     reader.onload = ev => openLibraryFile(ev.target.result || "", loadLS(LS_KEYS.dataKey, ""));
     reader.readAsText(file, "UTF-8");

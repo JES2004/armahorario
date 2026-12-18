@@ -3,6 +3,7 @@
 //   node build.mjs --watch   recompila cada vez que se guarda un archivo
 import * as esbuild from "esbuild";
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 
 const watch = process.argv.includes("--watch");
 
@@ -12,23 +13,44 @@ const outfit = await readFile(
   "base64"
 );
 
-const plantilla = (js) => `<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ArmaHorario</title>
-<style>@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,${outfit}) format("woff2")}
-html{background:#070c14}html[data-theme="light"]{background:#f7f8fa}body{margin:0;padding:0}</style>
-<script>
 // Aplica el tema antes del primer pintado para evitar el destello
+const scriptTema = `
 (function () {
   var t;
   try { t = JSON.parse(localStorage.getItem("armahorario-theme")); } catch (e) {}
   if (t !== "light" && t !== "dark") t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", t);
 })();
-</script>
+`;
+
+const hash = (txt) => "'sha256-" + createHash("sha256").update(txt, "utf8").digest("base64") + "'";
+
+// Política de seguridad: solo corren los dos scripts en línea (por hash) y el lector de PDF publicado.
+// Sin red salvo el sitio publicado (catálogo y lector de PDF); sin plugins ni formularios.
+const SITIO_PUBLICADO = "https://jes2004.github.io";
+const csp = (js) => [
+  "default-src 'none'",
+  `script-src ${hash(scriptTema)} ${hash(js)} 'self' ${SITIO_PUBLICADO} 'wasm-unsafe-eval'`,
+  "style-src 'unsafe-inline'",
+  "font-src data:",
+  "img-src data: blob:",
+  `connect-src 'self' ${SITIO_PUBLICADO}`,
+  "worker-src blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join("; ");
+
+const plantilla = (js) => `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="${csp(js)}">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ArmaHorario</title>
+<style>@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,${outfit}) format("woff2")}
+html{background:#070c14}html[data-theme="light"]{background:#f7f8fa}body{margin:0;padding:0}</style>
+<script>${scriptTema}</script>
 </head>
 <body>
 <div id="root"></div>

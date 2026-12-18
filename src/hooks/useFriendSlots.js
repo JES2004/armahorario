@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MAX_ARCHIVO, sanitizarSlots } from "../utils.js";
 
 export function useFriendSlots({ setPrefs }) {
   const [friendSlots, setFriendSlots]       = useState(null);
@@ -8,22 +9,24 @@ export function useFriendSlots({ setPrefs }) {
 
   // ── Helpers internos ───────────────────────────────────────────────────────
   const _applySlots = slots => {
-    setFriendSlots(slots);
+    const limpias = sanitizarSlots(slots);
+    if (!limpias.length) return false;
+    setFriendSlots(limpias);
     setPrefs(p => ({ ...p, sort: "shared_free" }));
     setFriendPasteMode(false);
+    return true;
   };
 
   // ── Handlers ───────────────────────────────────────────────────────────────
   const importFriend = e => {
     const file = e.target.files[0];
     if (!file) return;
+    if (file.size > MAX_ARCHIVO) { alert("El archivo es demasiado grande (máximo 2 MB)."); e.target.value = ""; return; }
     const reader = new FileReader();
     reader.onload = ev => {
       try {
         const data = JSON.parse(ev.target.result || "{}");
-        if (data.v === 1 && Array.isArray(data.slots) && data.slots.length > 0)
-          _applySlots(data.slots);
-        else
+        if (!(data.v === 1 && Array.isArray(data.slots) && _applySlots(data.slots)))
           alert("Archivo inválido o sin datos de horario.");
       } catch { alert("No se pudo leer el archivo."); }
     };
@@ -35,8 +38,7 @@ export function useFriendSlots({ setPrefs }) {
     setFriendPasteMsg({ text: "", ok: false });
     try {
       const data = JSON.parse(friendPasteText.trim() || "{}");
-      if (data.v === 1 && Array.isArray(data.slots) && data.slots.length > 0) {
-        _applySlots(data.slots);
+      if (data.v === 1 && Array.isArray(data.slots) && _applySlots(data.slots)) {
         setFriendPasteText("");
       } else {
         setFriendPasteMsg({ text: "JSON inválido o sin datos de horario.", ok: false });

@@ -67,4 +67,6 @@ No hay pruebas automáticas ni linter.
 - Claves de `localStorage` solo mediante `LS_KEYS`.
 - El generador se limita a `DEFAULT_MAX_COMBOS` y avisa cuando recorta.
 - El HTML importado se analiza con `DOMParser`; no asignarlo a `innerHTML`.
+- Los datos importados o guardados pasan por `sanitizarSubs`/`sanitizarSlots`; los archivos se limitan a `MAX_ARCHIVO` (2 MB); `exportLibraryTxt` escapa con `escapeHtml`.
+- `build.mjs` emite una CSP por hash: un `<script>` en línea nuevo, un `fetch` a otro dominio o un `eval` quedan bloqueados hasta ajustarla.
 - Estilos en línea; los colores de tema usan variables CSS en claro y oscuro.

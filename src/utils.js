@@ -125,6 +125,44 @@ export function removeLS(key) {
   try { localStorage.removeItem(key); } catch { /* ignorar */ }
 }
 
+// ── Validación de datos que no son de confianza (archivos, JSON pegado, localStorage) ──
+export const MAX_ARCHIVO = 2 * 1024 * 1024; // 2 MB: sobra para cualquier horario o respaldo
+
+export const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g,
+  c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const _HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const _COLOR = /^#[0-9a-fA-F]{6}$/;
+const _txt = (v, max = 200) => typeof v === "string" ? v.slice(0, max) : typeof v === "number" ? String(v) : "";
+const _num = (v, max = 99) => Math.min(max, Math.max(0, Math.trunc(Number(v)) || 0));
+
+// Franjas {day,start,end} válidas: día conocido, horas HH:MM y fin posterior al inicio.
+export function sanitizarSlots(slots) {
+  if (!Array.isArray(slots)) return [];
+  return slots.slice(0, 100)
+    .filter(s => s && DAYS.includes(s.day) && _HORA.test(s.start) && _HORA.test(s.end) && toMin(s.end) > toMin(s.start))
+    .map(s => ({ day: s.day, start: s.start, end: s.end }));
+}
+
+// Devuelve materias con la forma que espera la interfaz; descarta lo que no tiene arreglo.
+// Conserva los campos extra de cada materia y sección (compatibilidad hacia adelante).
+export function sanitizarSubs(raw) {
+  if (!Array.isArray(raw)) return [];
+  const ids = new Set();
+  return raw.slice(0, 500).filter(s => s && typeof s === "object" && !Array.isArray(s)).map(s => {
+    let id = _txt(s.id, 64); if (!id || ids.has(id)) id = uid(); ids.add(id);
+    const secIds = new Set();
+    const sections = (Array.isArray(s.sections) ? s.sections : []).slice(0, 500)
+      .filter(x => x && typeof x === "object" && !Array.isArray(x)).map(x => {
+        let sid = _txt(x.id, 64); if (!sid || secIds.has(sid)) sid = uid(); secIds.add(sid);
+        return { ...x, id: sid, classNbr: _txt(x.classNbr, 20), professor: _txt(x.professor), classroom: _txt(x.classroom),
+          status: _txt(x.status, 30), slots: sanitizarSlots(x.slots) };
+      });
+    return { ...s, id, name: _txt(s.name) || "Sin nombre", codigo: _txt(s.codigo, 12), color: _COLOR.test(s.color) ? s.color : PAL[0],
+      credits: _num(s.credits), role: s.role === "elective" ? "elective" : "core", sections };
+  });
+}
+
 // Preferencias de vista en una sola clave: { tab, pensum: { modoFlechas, sinCeros, sinAprobadas } }
 export function leerVista() {
   const v = loadLS(LS_KEYS.vista, null);
@@ -641,10 +679,10 @@ export function exportLibraryTxt(subs) {
     parts.push(`### ${sub.name}${sub.codigo ? ` [${sub.codigo}]` : ""}${sub.credits > 0 ? ` {${sub.credits}}` : ""}`);
     sub.sections.forEach((sec, i) => {
       parts.push(
-        `<span id="MTG_CLASS_NBR$span$${i}">${sec.classNbr || ""}</span>`,
+        `<span id="MTG_CLASS_NBR$span$${i}">${escapeHtml(sec.classNbr)}</span>`,
         `<div id="MTG_DAYTIME$${i}">${_slotsToDatetime(sec.slots)}</div>`,
-        `<div id="MTG_ROOM$${i}">${sec.classroom || ""}</div>`,
-        `<div id="MTG_INSTR$${i}">${sec.professor || ""}</div>`,
+        `<div id="MTG_ROOM$${i}">${escapeHtml(sec.classroom)}</div>`,
+        `<div id="MTG_INSTR$${i}">${escapeHtml(sec.professor)}</div>`,
         `<div id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$${i}"><img alt="${/cerr/i.test(sec.status)?"Cerrada":"Abierta"}"/></div>`
       );
     });

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { downloadTextFile } from "../utils.js";
+import { downloadTextFile, MAX_ARCHIVO, sanitizarSubs } from "../utils.js";
 
 export function useProjectIO({
   // Valores actuales para exportación
@@ -28,7 +28,7 @@ export function useProjectIO({
         setProjectImportMsg({ text: "El archivo no es un respaldo válido de ArmaHorario.", ok: false });
         return;
       }
-      setProjectImportData(data);
+      setProjectImportData({ ...data, subs: sanitizarSubs(data.subs) });
     } catch {
       setProjectImportMsg({ text: "No se pudo leer el JSON. ¿Está completo?", ok: false });
     }
@@ -79,18 +79,26 @@ export function useProjectIO({
       setCopiedProject(true);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => { copyTimerRef.current = null; setCopiedProject(false); }, 2500);
-    } catch {}
+    } catch { setProjectImportMsg({ text: "No se pudo copiar al portapapeles. Use «Descargar».", ok: false }); }
   };
 
   const handleFile = e => {
     const file = e.target.files[0]; if (!file) return;
+    if (file.size > MAX_ARCHIVO) {
+      setProjectImportMsg({ text: "El archivo es demasiado grande (máximo 2 MB).", ok: false });
+      e.target.value = ""; return;
+    }
     const reader = new FileReader();
     reader.onload = ev => _parseJSON(ev.target.result || "");
     reader.readAsText(file, "UTF-8");
     e.target.value = "";
   };
 
-  const detectPaste = () => _parseJSON(projectImportText.trim());
+  const detectPaste = () => {
+    const t = projectImportText.trim();
+    if (t.length > MAX_ARCHIVO) { setProjectImportMsg({ text: "El texto es demasiado grande (máximo 2 MB).", ok: false }); return; }
+    _parseJSON(t);
+  };
 
   const confirmImport = () => {
     if (!projectImportData) return;
