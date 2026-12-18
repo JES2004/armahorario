@@ -36,6 +36,12 @@ export const PAL  = [
 // ajeno a PAL (proyectos importados) se devuelve sin cambios.
 export const ink = c => PAL.includes(c) ? `var(--ink-${c.slice(1)}, ${c})` : c;
 export const H0 = 6, H1 = 22, PH = 60;
+// Color de la paleta menos usado por las materias actuales (el primero si hay empate).
+// Con materias sin borrar da lo mismo que PAL[n % PAL.length]; tras borrar una del medio evita repetir un color en uso.
+export const siguienteColor = subs => {
+  const uso = PAL.map(c => subs.filter(s => s.color === c).length);
+  return PAL[uso.indexOf(Math.min(...uso))];
+};
 export const EMPTY_SF = { classNbr:"", professor:"", classroom:"", slots:[{day:"L",start:"07:00",end:"09:00"}], status:"" };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -310,7 +316,7 @@ export function mergeImport(subs, items) {
   for (const it of items) {
     let i = buscarMateria(next, it);
     if (i < 0) {
-      i = next.push({ id: uid(), name: it.name, color: PAL[next.length % PAL.length], sections: [], role: "core", credits: it.credits || 0 }) - 1;
+      i = next.push({ id: uid(), name: it.name, color: siguienteColor(next), sections: [], role: "core", credits: it.credits || 0 }) - 1;
     }
     const r = mergeSections(next[i].sections, it.sections);
     next[i] = { ...next[i], sections: r.sections, ...(it.codigo && { codigo: it.codigo }),

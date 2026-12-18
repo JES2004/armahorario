@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
-  PAL, EMPTY_SF, uid, mergeSections, mergeImport, reemplazarSecciones,
-  secKey, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
+  EMPTY_SF, uid, mergeSections, mergeImport, reemplazarSecciones,
+  secKey, siguienteColor, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
   exportLibraryTxt, downloadTextFile, separarCodigo, buscarMateria, normalizarCodigo, fetchCatalog, compareByName,
   LS_KEYS, loadLS, saveLS, leerVista, guardarVista, MAX_ARCHIVO, sanitizarSubs,
 } from "./utils.js";
@@ -135,6 +135,15 @@ export default function App() {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
+  // Limpiar materias pausadas que ya no existen
+  useEffect(() => {
+    setDisabledSubs(prev => {
+      const ids = new Set(subs.map(s => s.id));
+      const next = new Set([...prev].filter(id => ids.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [subs]);
+
   // Limpiar anclajes huérfanos al cambiar subs
   useEffect(() => {
     setLockedSecs(prev => {
@@ -187,7 +196,7 @@ export default function App() {
     if (newCredits === "" || Number(newCredits) > 20) return setAddMsg("Escriba los créditos de la materia: de 0 a 20.");
     const otra = subs.find(s => s.codigo === codigo);
     if (otra) return setAddMsg(`El código ${codigo} ya lo tiene «${otra.name}».`);
-    setSubs(p => [...p, { id: uid(), name, codigo, color: PAL[p.length % PAL.length], sections: [], role: "core", credits: Number(newCredits) }]);
+    setSubs(p => [...p, { id: uid(), name, codigo, color: siguienteColor(p), sections: [], role: "core", credits: Number(newCredits) }]);
     setNewName(""); setNewCode(""); setNewCredits(""); setAddMsg("");
   };
   const editCode = sub => {
@@ -496,7 +505,7 @@ export default function App() {
     const next = [...subs], usados = new Set();
     for (const m of materias) {
       let i = next.findIndex(s => m.subId ? s.id === m.subId : s.name.toLowerCase() === m.nombre.toLowerCase());
-      if (i < 0) i = next.push({ id: uid(), name: m.nombre, color: PAL[next.length % PAL.length], sections: [], role: "core", credits: 0 }) - 1;
+      if (i < 0) i = next.push({ id: uid(), name: m.nombre, color: siguienteColor(next), sections: [], role: "core", credits: 0 }) - 1;
       next[i] = { ...next[i], codigo: m.codigo, credits: m.creditos, role: "core", sections: agregarSecciones(next[i].sections, m.sections) };
       usados.add(next[i].id);
     }

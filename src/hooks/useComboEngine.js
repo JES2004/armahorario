@@ -120,7 +120,8 @@ export function useComboEngine({ subs, prefs, friendSlots, lockedSecs, skipClose
     [combos, scoreMap, favorites]);
 
   // ── Efectos ────────────────────────────────────────────────────────────────
-  useEffect(() => setIdx(0), [viewCombos]);
+  // Solo vuelve al inicio si cambian las combinaciones o el filtro; quitar una favorita con el filtro activo conserva la posición
+  useEffect(() => setIdx(0), [combos, showOnlyFavs]);
   useEffect(() => setPreviewElect(null), [idx]);
   useEffect(() => saveLS(LS_KEYS.favorites, Array.from(favorites)), [favorites]);
 
