@@ -381,28 +381,41 @@ export function sharedFreeMinutes(friendSlots, mySlots) {
 // las franjas de UNA combinación y deja cacheado todo lo que cualquier
 // criterio de orden pueda necesitar; sortCombosByScore() la llama una vez por
 // combinación (mapeo, O(n)) y luego ordena usando esos valores ya calculados.
+// Una sola pasada por las franjas y con arreglos reutilizados: sin flatMap, sin
+// propagación (...) y sin objetos temporales por combinación. Mismos valores que la
+// versión anterior (comprobado con datos sintéticos).
+const _ND = DAYS.length + 1; // el último lugar agrupa días desconocidos (no deberían existir)
+const _dMin = new Int32Array(_ND), _dMax = new Int32Array(_ND);
 export function computeComboScore(combo, friendSlots) {
-  const slots = combo.flatMap(s => s.slots);
-  const totalDays = countDays(slots);
-  const span = dailySpan(slots); // "compactación": suma de huecos+clases por día, menor = más compacto
-  const weeklyMinutes = slots.reduce((acc, sl) => acc + (toMin(sl.end) - toMin(sl.start)), 0);
-
-  const byDay = {};
-  for (const sl of slots) {
-    const st = toMin(sl.start);
-    if (byDay[sl.day] === undefined || st < byDay[sl.day]) byDay[sl.day] = st;
+  _dMin.fill(1e9); _dMax.fill(-1);
+  let weeklyMinutes = 0, minStartMin = Infinity, maxEndMin = -Infinity, nSlots = 0, noClassroomCount = 0;
+  for (const sec of combo) {
+    if (!sec.classroom || !sec.classroom.trim()) noClassroomCount++;
+    for (const sl of sec.slots) {
+      const st = toMin(sl.start), en = toMin(sl.end);
+      const d = DAY_IDX[sl.day] ?? _ND - 1;
+      if (st < _dMin[d]) _dMin[d] = st;
+      if (en > _dMax[d]) _dMax[d] = en;
+      weeklyMinutes += en - st;
+      if (st < minStartMin) minStartMin = st;
+      if (en > maxEndMin) maxEndMin = en;
+      nSlots++;
+    }
   }
-  const dayStarts = Object.values(byDay);
-  const avgStartMin = dayStarts.length ? dayStarts.reduce((a,b) => a+b, 0) / dayStarts.length : null;
-  const minStartMin = slots.length ? slots.reduce((mn, sl) => Math.min(mn, toMin(sl.start)), Infinity)  : null;
-  const maxEndMin   = slots.length ? slots.reduce((mx, sl) => Math.max(mx, toMin(sl.end)),  -Infinity) : null;
-
+  let totalDays = 0, span = 0, sumStarts = 0;
+  for (let d = 0; d < _ND; d++) {
+    if (_dMax[d] < 0) continue;
+    totalDays++; span += _dMax[d] - _dMin[d]; sumStarts += _dMin[d];
+  }
   return {
-    totalDays, span, weeklyMinutes, avgStartMin, minStartMin, maxEndMin,
+    totalDays, span, weeklyMinutes,
+    avgStartMin: totalDays ? sumStarts / totalDays : null,
+    minStartMin: nSlots ? minStartMin : null,
+    maxEndMin:   nSlots ? maxEndMin   : null,
     freeDays: DAYS.length - totalDays,
     // Secciones sin salón físico asignado (vacío en PeopleSoft = virtual o aún sin definir).
-    noClassroomCount: combo.filter(s => !s.classroom || !s.classroom.trim()).length,
-    sharedFree: friendSlots?.length ? sharedFreeMinutes(friendSlots, slots) : 0,
+    noClassroomCount,
+    sharedFree: friendSlots?.length ? sharedFreeMinutes(friendSlots, combo.flatMap(s => s.slots)) : 0,
   };
 }
 
@@ -446,20 +459,27 @@ export function compareScores(a, b, keys) {
   return a.noClassroomCount - b.noClassroomCount;
 }
 
-// Paquete A – H2/B1: devuelve {sortedCombos, scoreMap: Map<combo,{score,key}>}.
-// ArmaHorario.jsx lee scores en O(1) y filtra favoritos sin llamar comboKey() por render.
-export function sortCombosByScore(combos, sortMode, friendSlots, customKeys) {
+// Etapa 1: puntaje y clave de cada combinación. Solo depende de las combinaciones y del
+// amigo, no del criterio de orden; el resultado se puede reutilizar al cambiar el orden.
+export function puntuarCombos(combos, friendSlots) {
+  const scored = combos.map(combo => ({ combo, score: computeComboScore(combo, friendSlots), key: comboKey(combo) }));
+  const scoreMap = new Map(scored.map(x => [x.combo, { score: x.score, key: x.key }]));
+  return { scored, scoreMap };
+}
+
+// Etapa 2: ordena con los puntajes ya calculados. No modifica `scored`.
+export function ordenarCombos(scored, sortMode, customKeys) {
   const keys = sortMode === "custom" && customKeys?.length
     ? customKeys.filter(c => c?.key).map(c => [c.key, c.dir || "asc"])
     : (SORT_KEYS[sortMode] || SORT_KEYS.compact);
-  const scored = combos.map(combo => ({
-    combo,
-    score: computeComboScore(combo, friendSlots),
-    key:   comboKey(combo),
-  }));
-  scored.sort((a, b) => compareScores(a.score, b.score, keys));
-  const scoreMap = new Map(scored.map(x => [x.combo, { score: x.score, key: x.key }]));
-  return { sortedCombos: scored.map(x => x.combo), scoreMap };
+  return scored.slice().sort((a, b) => compareScores(a.score, b.score, keys)).map(x => x.combo);
+}
+
+// Paquete A – H2/B1: devuelve {sortedCombos, scoreMap: Map<combo,{score,key}>}.
+// ArmaHorario.jsx lee scores en O(1) y filtra favoritos sin llamar comboKey() por render.
+export function sortCombosByScore(combos, sortMode, friendSlots, customKeys) {
+  const { scored, scoreMap } = puntuarCombos(combos, friendSlots);
+  return { sortedCombos: ordenarCombos(scored, sortMode, customKeys), scoreMap };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

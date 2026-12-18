@@ -1,7 +1,7 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useDeferredValue } from "react";
 import {
   toMin, secKey, computeWeekMask, backtrackCombos,
-  sortCombosByScore, fmtTime, clashesWithCombo,
+  puntuarCombos, ordenarCombos, fmtTime, clashesWithCombo,
   LS_KEYS, loadLS, saveLS,
 } from "../utils.js";
 
@@ -20,15 +20,25 @@ export function useComboEngine({ subs, prefs, friendSlots, lockedSecs, skipClose
     subs.filter(s => s.role === "elective" && s.sections.length > 0 && !disabledSubs.has(s.id)),
     [subs, disabledSubs]);
 
-  // ── Motor de combinaciones ─────────────────────────────────────────────────
-  const comboData = useMemo(() => {
-    if (!coreSubs.length) return { combos: [], scoreMap: new Map(), exSub: null, truncated: false };
-    const minStartMin = toMin(prefs.minStart), maxEndMin = toMin(prefs.maxEnd);
-    const lunchFrom = prefs.lunchEnabled ? toMin(prefs.lunchFrom) : 0;
-    const lunchTo   = prefs.lunchEnabled ? toMin(prefs.lunchTo)   : 0;
+  // ── Motor de combinaciones, en tres etapas independientes ───────────────────
+  // 1) generar: solo depende de materias, filtros y horario permitido.
+  // 2) puntuar: solo depende de lo generado y del amigo.
+  // 3) ordenar: solo depende del criterio. Cambiar el criterio ya no regenera ni repuntúa.
+  // Las horas se difieren para que escribir en un campo de hora no bloquee la pantalla.
+  const lunchOn = prefs.lunchEnabled;
+  const minStart = useDeferredValue(prefs.minStart), maxEnd = useDeferredValue(prefs.maxEnd);
+  const lunchFromD = useDeferredValue(prefs.lunchFrom), lunchToD = useDeferredValue(prefs.lunchTo);
+  const lunchFrom = lunchOn ? lunchFromD : null, lunchTo = lunchOn ? lunchToD : null;
+
+  const genData = useMemo(() => {
+    const vacio = { combos: [], exSub: null, truncated: false };
+    if (!coreSubs.length) return vacio;
+    const minStartMin = toMin(minStart), maxEndMin = toMin(maxEnd);
+    const lunchFromMin = lunchOn ? toMin(lunchFrom) : 0;
+    const lunchToMin   = lunchOn ? toMin(lunchTo)   : 0;
 
     const generate = subjects => {
-      if (!subjects.length) return { combos: [], scoreMap: new Map(), truncated: false };
+      if (!subjects.length) return { combos: [], truncated: false };
       const pools = subjects.map(s => {
         const locked   = lockedSecs[s.id];
         const excluded = new Set(excludedSecs[s.id] || []);
@@ -37,7 +47,7 @@ export function useComboEngine({ subs, prefs, friendSlots, lockedSecs, skipClose
           : s.sections.filter(sec => (!skipClosed || !/cerr/i.test(sec.status)) && !excluded.has(secKey(sec)));
         const inPrefs = base.filter(sec => sec.slots.every(sl => {
           if (toMin(sl.start) < minStartMin || toMin(sl.end) > maxEndMin) return false;
-          if (prefs.lunchEnabled && toMin(sl.start) < lunchTo && toMin(sl.end) > lunchFrom) return false;
+          if (lunchOn && toMin(sl.start) < lunchToMin && toMin(sl.end) > lunchFromMin) return false;
           return true;
         }));
         return inPrefs.map(sec => ({
@@ -45,27 +55,28 @@ export function useComboEngine({ subs, prefs, friendSlots, lockedSecs, skipClose
           weekMask: computeWeekMask(sec.slots),
         }));
       });
-      const { combos: raw, truncated } = backtrackCombos(pools);
-      const { sortedCombos, scoreMap }  = sortCombosByScore(raw, prefs.sort, friendSlots, prefs.customSortKeys);
-      return { combos: sortedCombos, scoreMap, truncated };
+      return backtrackCombos(pools);
     };
 
     const all = generate(coreSubs);
-    if (all.combos.length > 0) return { combos: all.combos, scoreMap: all.scoreMap, exSub: null, truncated: all.truncated };
-    if (coreSubs.length < 2)  return { combos: [], scoreMap: new Map(), exSub: null, truncated: false };
+    if (all.combos.length > 0) return { combos: all.combos, exSub: null, truncated: all.truncated };
+    if (coreSubs.length < 2)  return vacio;
 
-    // Fallback: excluir una materia a la vez y ver cuál genera más combos
-    let best = { combos: [], scoreMap: new Map(), sub: null, truncated: false };
+    // Fallback: excluir una materia a la vez y ver cuál genera más combos (sin puntuar ni ordenar en cada intento)
+    let best = { combos: [], sub: null, truncated: false };
     for (const sub of coreSubs) {
       const c = generate(coreSubs.filter(s => s.id !== sub.id));
-      if (c.combos.length > best.combos.length) best = { combos: c.combos, scoreMap: c.scoreMap, sub, truncated: c.truncated };
+      if (c.combos.length > best.combos.length) best = { combos: c.combos, sub, truncated: c.truncated };
     }
-    if (best.sub && best.combos.length > 0)
-      return { combos: best.combos, scoreMap: best.scoreMap, exSub: best.sub, truncated: best.truncated };
-    return { combos: [], scoreMap: new Map(), exSub: null, truncated: false };
-  }, [coreSubs, prefs, friendSlots, lockedSecs, skipClosed, excludedSecs]);
+    if (best.sub && best.combos.length > 0) return { combos: best.combos, exSub: best.sub, truncated: best.truncated };
+    return vacio;
+  }, [coreSubs, minStart, maxEnd, lunchOn, lunchFrom, lunchTo, lockedSecs, skipClosed, excludedSecs]);
 
-  const { combos, scoreMap, exSub, truncated } = comboData;
+  const scoreData = useMemo(() => puntuarCombos(genData.combos, friendSlots), [genData.combos, friendSlots]);
+  const combos = useMemo(() => ordenarCombos(scoreData.scored, prefs.sort, prefs.customSortKeys),
+    [scoreData, prefs.sort, prefs.customSortKeys]);
+  const { scoreMap } = scoreData;
+  const { exSub, truncated } = genData;
 
   // ── Vista filtrada (favoritos o todo) ─────────────────────────────────────
   const viewCombos = useMemo(() =>
