@@ -123,8 +123,15 @@ export function loadLS(key, fallback) {
   } catch { return fallback; }
 }
 
+export const EVENTO_LS_LLENO = "armahorario-ls-lleno";
 export function saveLS(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sandbox u otro bloqueo: ignorar */ }
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch (e) {
+    // Cuota llena: se avisa a la interfaz (un bloqueo de sandbox se sigue ignorando en silencio)
+    if (e && (e.name === "QuotaExceededError" || e.code === 22 || e.code === 1014)) {
+      try { window.dispatchEvent(new Event(EVENTO_LS_LLENO)); } catch { /* ignorar */ }
+    }
+  }
 }
 
 export function removeLS(key) {

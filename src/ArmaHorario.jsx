@@ -3,7 +3,7 @@ import {
   EMPTY_SF, uid, mergeSections, mergeImport, reemplazarSecciones,
   secKey, siguienteColor, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
   exportLibraryTxt, downloadTextFile, separarCodigo, buscarMateria, normalizarCodigo, fetchCatalog, compareByName,
-  LS_KEYS, loadLS, saveLS, leerVista, guardarVista, MAX_ARCHIVO, sanitizarSubs, sanitizarPrefs, sanitizarProyecto, sanitizarMapaClave, sanitizarMapaLista, sanitizarLista, sanitizarOrigen,
+  LS_KEYS, EVENTO_LS_LLENO, loadLS, saveLS, leerVista, guardarVista, MAX_ARCHIVO, sanitizarSubs, sanitizarPrefs, sanitizarProyecto, sanitizarMapaClave, sanitizarMapaLista, sanitizarLista, sanitizarOrigen,
 } from "./utils.js";
 import { cifrar, descifrar, estaCifrado } from "./cifrado.js";
 import { THEME_CSS, initialTheme } from "./theme.js";
@@ -36,6 +36,12 @@ export default function App() {
   // La pestaña abierta se recuerda para que al recargar no vuelva a Materias
   const [tab, setTab]                 = useState(() => { const t = leerVista().tab; return ["m", "h", "a", "p"].includes(t) ? t : "m"; });
   useEffect(() => { guardarVista({ tab }); }, [tab]);
+  const [lsLleno, setLsLleno] = useState(false);
+  useEffect(() => {
+    const f = () => setLsLleno(true);
+    window.addEventListener(EVENTO_LS_LLENO, f);
+    return () => window.removeEventListener(EVENTO_LS_LLENO, f);
+  }, []);
   const [theme, setTheme]         = useState(initialTheme);
   const [skipClosed, setSkipClosed] = useState(() => { const v = loadLS(LS_KEYS.skipClosed, true); return typeof v === "boolean" ? v : true; });
   const [lockedSecs, setLockedSecs]   = useState(() => sanitizarMapaClave(loadLS(LS_KEYS.locked, {})));
@@ -567,6 +573,7 @@ button{transition:opacity .12s} button:hover:not(:disabled){opacity:.82}
 .sec-card{transition:border-color .12s,background .12s,transform .08s}
 .sec-card:hover{transform:translateY(-1px)}
 body{transition:background-color .2s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important;scroll-behavior:auto !important}.sec-card:hover{transform:none}}
 .ah-help{width:calc(100% - 24px);max-width:520px;max-height:85vh;padding:0;overflow-y:auto;border:1px solid var(--border-strong);border-radius:12px;background:var(--bg-surface);color:var(--text-primary)}
 .ah-help::backdrop{background:rgba(0,0,0,0.7)}
 ${MOBILE_CSS}`}</style>
@@ -611,6 +618,12 @@ ${MOBILE_CSS}`}</style>
 
       {/* Contenido por pestaña */}
       <main className="ah-main" style={{ padding: "14px 18px", maxWidth: "860px", margin: "0 auto" }}>
+        {lsLleno && (
+          <div role="alert" style={{ background: "var(--bg-surface)", border: "1px solid var(--amber)", borderRadius: "8px", padding: "10px 12px", marginBottom: "12px", fontSize: "13px", color: "var(--text-primary)", display: "flex", gap: "10px", alignItems: "center", justifyContent: "space-between" }}>
+            <span>⚠️ El navegador se quedó sin espacio y los últimos cambios no se guardaron. Descarga un respaldo (💾) y borra materias o datos que ya no uses.</span>
+            <button onClick={() => setLsLleno(false)} aria-label="Cerrar aviso" style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontSize: "16px" }}>×</button>
+          </div>
+        )}
         {tab === "m" && (
           <MateriasTab
             displaySubs={displaySubs} exSub={comboHook.exSub}
