@@ -1,23 +1,12 @@
 // Pruebas del núcleo (sin navegador). Ejecutar: npm test
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { build } from "esbuild";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { cargar } from "./cargar.mjs";
 
 let U, C;
 before(async () => {
-  const dir = mkdtempSync(join(tmpdir(), "ah-test-"));
-  const stub = join(dir, "stub.js"); writeFileSync(stub, "export default () => {};");
-  const out = async (entry, name) => {
-    const f = join(dir, name);
-    await build({ entryPoints: [entry], bundle: true, format: "esm", platform: "node", outfile: f, logLevel: "silent", alias: { html2canvas: stub } });
-    return import(pathToFileURL(f).href);
-  };
-  U = await out("src/utils.js", "utils.mjs");
-  C = await out("src/cifrado.js", "cifrado.mjs");
+  U = await cargar("src/utils.js");
+  C = await cargar("src/cifrado.js");
 });
 
 const sec = (id, ...slots) => {
