@@ -3,7 +3,7 @@ import {
   EMPTY_SF, uid, mergeSections, mergeImport, reemplazarSecciones,
   secKey, siguienteColor, parseBulkHTML, parseFromHTML, parsePeopleSoft, parseLibraryFile,
   exportLibraryTxt, downloadTextFile, separarCodigo, buscarMateria, normalizarCodigo, fetchCatalog, compareByName,
-  LS_KEYS, loadLS, saveLS, leerVista, guardarVista, MAX_ARCHIVO, sanitizarSubs,
+  LS_KEYS, loadLS, saveLS, leerVista, guardarVista, MAX_ARCHIVO, sanitizarSubs, sanitizarPrefs, sanitizarProyecto, sanitizarMapaClave, sanitizarMapaLista, sanitizarLista, sanitizarOrigen,
 } from "./utils.js";
 import { cifrar, descifrar, estaCifrado } from "./cifrado.js";
 import { THEME_CSS, initialTheme } from "./theme.js";
@@ -32,17 +32,17 @@ const DEFAULT_PREFS = {
 export default function App() {
   // ── Estado principal ───────────────────────────────────────────────────────
   const [subs, setSubs]           = useState(() => sanitizarSubs(loadLS(LS_KEYS.subs, [])));
-  const [prefs, setPrefs]         = useState(() => ({ ...DEFAULT_PREFS, ...loadLS(LS_KEYS.prefs, {}) }));
+  const [prefs, setPrefs]         = useState(() => sanitizarPrefs(loadLS(LS_KEYS.prefs, {}), DEFAULT_PREFS));
   // La pestaña abierta se recuerda para que al recargar no vuelva a Materias
   const [tab, setTab]                 = useState(() => { const t = leerVista().tab; return ["m", "h", "a", "p"].includes(t) ? t : "m"; });
   useEffect(() => { guardarVista({ tab }); }, [tab]);
   const [theme, setTheme]         = useState(initialTheme);
-  const [skipClosed, setSkipClosed] = useState(() => loadLS(LS_KEYS.skipClosed, true));
-  const [lockedSecs, setLockedSecs]   = useState(() => loadLS(LS_KEYS.locked, {}));
-  const [excludedSecs, setExcludedSecs] = useState(() => loadLS(LS_KEYS.excluded, {}));
-  const [disabledSubs, setDisabledSubs] = useState(() => new Set(loadLS(LS_KEYS.disabled, [])));
+  const [skipClosed, setSkipClosed] = useState(() => { const v = loadLS(LS_KEYS.skipClosed, true); return typeof v === "boolean" ? v : true; });
+  const [lockedSecs, setLockedSecs]   = useState(() => sanitizarMapaClave(loadLS(LS_KEYS.locked, {})));
+  const [excludedSecs, setExcludedSecs] = useState(() => sanitizarMapaLista(loadLS(LS_KEYS.excluded, {})));
+  const [disabledSubs, setDisabledSubs] = useState(() => new Set(sanitizarLista(loadLS(LS_KEYS.disabled, []))));
   // La ayuda se abre sola en la primera visita, si aún no hay materias
-  const [showHelp, setShowHelp] = useState(() => !loadLS(LS_KEYS.helpSeen, false) && !loadLS(LS_KEYS.subs, []).length);
+  const [showHelp, setShowHelp] = useState(() => !loadLS(LS_KEYS.helpSeen, false) && !sanitizarSubs(loadLS(LS_KEYS.subs, [])).length);
   const closeHelp = () => { setShowHelp(false); saveLS(LS_KEYS.helpSeen, true); };
 
   // Estado formulario de sección
@@ -66,7 +66,7 @@ export default function App() {
   const [reImpSecs, setReImpSecs]   = useState(null);
   const [txtImport, setTxtImport]   = useState(null);
   const [libraryImport, setLibraryImport] = useState(null);
-  const [origen, setOrigen] = useState(() => loadLS(LS_KEYS.origen, null)); // semestre del plan llevado al generador
+  const [origen, setOrigen] = useState(() => sanitizarOrigen(loadLS(LS_KEYS.origen, null))); // semestre del plan llevado al generador
   const [libraryMsg, setLibraryMsg]       = useState({ text: "", ok: false });
   const [keyPrompt, setKeyPrompt]         = useState(null); // { error, busy } mientras se pide la clave
   const subsRef = useRef(subs);
@@ -101,16 +101,18 @@ export default function App() {
     manualSel: manualHook.manualSel,
     disabledSubs,
     origenPlan: origen,
+    // Todo pasa por sanitizarProyecto: así la restauración se aplica completa o no falla por un campo mal formado
     onRestoreProject: data => {
-      setSubs(data.subs || []);
-      setPrefs({ ...DEFAULT_PREFS, ...(data.prefs || {}) });
-      setSkipClosed(data.skipClosed ?? true);
-      setLockedSecs(data.lockedSecs || {});
-      setExcludedSecs(data.excludedSecs || {});
-      comboHook.setFavorites(new Set(data.favorites || []));
-      manualHook.setManualSel(data.manualSel || {});
-      setDisabledSubs(new Set(data.disabledSubs || []));
-      setOrigen(data.origenPlan || null);
+      const d = sanitizarProyecto(data, DEFAULT_PREFS);
+      setSubs(d.subs);
+      setPrefs(d.prefs);
+      setSkipClosed(d.skipClosed);
+      setLockedSecs(d.lockedSecs);
+      setExcludedSecs(d.excludedSecs);
+      comboHook.setFavorites(new Set(d.favorites));
+      manualHook.setManualSel(d.manualSel);
+      setDisabledSubs(new Set(d.disabledSubs));
+      setOrigen(d.origenPlan);
     },
   });
 
@@ -654,7 +656,7 @@ ${MOBILE_CSS}`}</style>
         )}
         {tab === "h" && (
           <HorariosTab
-            subs={subs} coreSubs={comboHook.coreSubs} exSub={comboHook.exSub} truncated={comboHook.truncated}
+            subs={subs} coreSubs={comboHook.coreSubs} exSub={comboHook.exSub} truncated={comboHook.truncated} agotado={comboHook.agotado}
             lockedSecs={lockedSecs} onRemoveLockedSec={toggleLock} onClearLockedSecs={() => setLockedSecs({})}
             excludedSecs={excludedSecs} onRemoveExcludedSec={removeExcludedSec} onClearExcludedSecs={clearExcludedSecs}
             prefs={prefs} setPrefs={setPrefs} skipClosed={skipClosed} setSkipClosed={setSkipClosed}

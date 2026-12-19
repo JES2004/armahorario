@@ -67,6 +67,9 @@ No hay pruebas automáticas ni linter.
 - Claves de `localStorage` solo mediante `LS_KEYS`.
 - El generador se limita a `DEFAULT_MAX_COMBOS` y avisa cuando recorta.
 - El HTML importado se analiza con `DOMParser`; no asignarlo a `innerHTML`.
+- Todo lo que entra (localStorage y respaldos) pasa por los sanitizadores de `utils.js` (`sanitizarProyecto`, `sanitizarPrefs`, `sanitizarMapaClave`, `sanitizarMapaLista`, `sanitizarLista`, `sanitizarOrigen`); ningún estado se inicializa con `loadLS` crudo.
+- `backtrackCombos` tiene presupuesto de nodos (`DEFAULT_MAX_NODOS`); si se agota devuelve `agotado` y la UI lo avisa. No quitar el tope.
+- `lector-pdf.js` se carga con SRI (`__LECTOR_SRI__`, calculado en `build.mjs`); `descifrar` acota `iter` a 100000..2000000; `leerInforme` limita el PDF a 15 MB.
 - Los datos importados o guardados pasan por `sanitizarSubs`/`sanitizarSlots`; los archivos se limitan a `MAX_ARCHIVO` (2 MB); `exportLibraryTxt` escapa con `escapeHtml`.
 - `build.mjs` emite una CSP por hash: un `<script>` en línea nuevo, un `fetch` a otro dominio o un `eval` quedan bloqueados hasta ajustarla.
 - Estilos en línea; los colores de tema usan variables CSS en claro y oscuro.

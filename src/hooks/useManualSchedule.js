@@ -1,8 +1,8 @@
 import { useState, useMemo, useEffect } from "react";
-import { secKey, findByKey, clashesWithCombo, toMin, LS_KEYS, loadLS, saveLS } from "../utils.js";
+import { secKey, findByKey, clashesWithCombo, toMin, LS_KEYS, loadLS, saveLS, sanitizarMapaClave } from "../utils.js";
 
 export function useManualSchedule({ subs }) {
-  const [manualSel, setManualSel] = useState(() => loadLS(LS_KEYS.manual, {}));
+  const [manualSel, setManualSel] = useState(() => sanitizarMapaClave(loadLS(LS_KEYS.manual, {})));
 
   // Limpiar entradas que ya no corresponden a secciones existentes
   useEffect(() => {

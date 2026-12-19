@@ -30,6 +30,8 @@ export const estaCifrado = texto => /^\uFEFF?\s*\{"v":\d+,"iter":/.test(texto);
 export async function descifrar(sobre, clave) {
   const s = JSON.parse(sobre);
   if (s.v !== 1) throw new Error("Versión de cifrado desconocida");
+  // El número de iteraciones viene del archivo: se acota para que uno ajeno no congele la página
+  if (!Number.isInteger(s.iter) || s.iter < 100000 || s.iter > 2000000) throw new Error("Parámetros de cifrado no válidos");
   const key = await derivar(clave, deB64(s.salt), s.iter, "decrypt");
   const datos = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deB64(s.iv) }, key, deB64(s.data));
   return new TextDecoder().decode(datos);

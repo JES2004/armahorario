@@ -4,7 +4,7 @@ import { profLabel } from "./utils.js";
 import Calendar from "./Calendar.jsx";
 
 export default function HorariosTab({
-  subs, coreSubs, exSub, truncated,
+  subs, coreSubs, exSub, truncated, agotado,
   lockedSecs, onRemoveLockedSec, onClearLockedSecs,
   excludedSecs, onRemoveExcludedSec, onClearExcludedSecs,
   prefs, setPrefs, skipClosed, setSkipClosed,
@@ -81,6 +81,23 @@ export default function HorariosTab({
             </div>
             <div style={{ fontSize:"11px", color:"var(--text-secondary)", marginTop:"2px" }}>
               Mostrando horarios sin esta materia. Revisa sus secciones o ajusta las preferencias.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Advertencia: la búsqueda se detuvo por su tope de trabajo */}
+      {agotado && (
+        <div role="status" style={{ background:"var(--amber-bg-3)", border:"1px solid var(--amber-44)", borderRadius:"9px",
+          padding:"10px 14px", marginBottom:"12px", display:"flex", alignItems:"flex-start", gap:"10px" }}>
+          <span style={{ fontSize:"18px", flexShrink:0 }}>⚠️</span>
+          <div>
+            <div style={{ fontSize:"12px", fontWeight:700, color:"var(--amber)" }}>
+              La búsqueda se detuvo antes de terminar
+            </div>
+            <div style={{ fontSize:"11px", color:"var(--text-secondary)", marginTop:"2px" }}>
+              Hay demasiadas materias y secciones para revisarlas todas, así que pueden faltar combinaciones.
+              Ancla secciones (🔒), pausa materias o ajusta las preferencias de horario para acotar la búsqueda.
             </div>
           </div>
         </div>

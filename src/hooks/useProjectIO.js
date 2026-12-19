@@ -102,7 +102,8 @@ export function useProjectIO({
 
   const confirmImport = () => {
     if (!projectImportData) return;
-    onRestoreProject(projectImportData);
+    try { onRestoreProject(projectImportData); }
+    catch { setProjectImportMsg({ text: "No se pudo restaurar el respaldo.", ok: false }); return; }
     closeModal();
   };
 

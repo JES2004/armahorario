@@ -150,6 +150,69 @@ export function sanitizarSlots(slots) {
     .map(s => ({ day: s.day, start: s.start, end: s.end }));
 }
 
+const _LISTA_MAX = 20000;
+const _lista = (v, max = _LISTA_MAX) => Array.isArray(v) ? v.filter(x => typeof x === "string").slice(0, max).map(x => x.slice(0, 64)) : [];
+const _PELIGRO = new Set(["__proto__", "constructor", "prototype"]);
+const _mapa = (v, f) => {
+  const o = {};
+  if (v && typeof v === "object" && !Array.isArray(v))
+    for (const [k, x] of Object.entries(v).slice(0, 2000)) {
+      if (_PELIGRO.has(k)) continue;
+      const y = f(x); if (y != null) o[k.slice(0, 64)] = y;
+    }
+  return o;
+};
+const _id = x => typeof x === "string" && x ? x.slice(0, 64) : null;
+
+// Mapas {materia: clave} y {materia: [claves]} de anclajes, exclusiones y selección manual
+export const sanitizarMapaClave = v => _mapa(v, _id);
+export const sanitizarMapaLista = v => _mapa(v, x => Array.isArray(x) ? _lista(x, 500) : null);
+export const sanitizarLista = v => _lista(v);
+
+// Preferencias: solo valores con forma válida; el resto toma el valor por defecto de `base`
+export function sanitizarPrefs(p, base) {
+  const o = { ...base };
+  if (!p || typeof p !== "object" || Array.isArray(p)) return o;
+  for (const k of ["minStart", "maxEnd", "lunchFrom", "lunchTo"]) if (typeof p[k] === "string" && _HORA.test(p[k])) o[k] = p[k];
+  if (typeof p.lunchEnabled === "boolean") o.lunchEnabled = p.lunchEnabled;
+  if (typeof p.sort === "string" && (p.sort === "custom" || SORT_KEYS[p.sort])) o.sort = p.sort;
+  if (Array.isArray(p.customSortKeys)) {
+    const ks = p.customSortKeys.filter(c => c && CRITERIA_OPTIONS.some(x => x.key === c.key))
+      .slice(0, 3).map(c => ({ key: c.key, dir: c.dir === "desc" ? "desc" : "asc" }));
+    if (ks.length) o.customSortKeys = ks;
+  }
+  return o;
+}
+
+// Origen del plan (aviso en Horarios): objeto con la forma que lee OrigenPlan, o null
+export function sanitizarOrigen(o) {
+  if (!o || typeof o !== "object" || Array.isArray(o)) return null;
+  return {
+    numero: _num(o.numero, 99), periodo: _txt(o.periodo, 20), carga: _num(o.carga, 99), tope: _num(o.tope, 99),
+    avisos: _lista(o.avisos, 50),
+    pendientes: (Array.isArray(o.pendientes) ? o.pendientes : []).slice(0, 200)
+      .filter(p => p && typeof p === "object").map(p => ({ nombre: _txt(p.nombre), creditos: _num(p.creditos, 99) })),
+    pausadas: _lista(o.pausadas, 500),
+  };
+}
+
+// Respaldo completo: devuelve siempre un objeto con todos los campos y los tipos correctos,
+// de modo que restaurarlo nunca falle a medias.
+export function sanitizarProyecto(d, prefsBase) {
+  const subs = sanitizarSubs(d?.subs);
+  return {
+    subs,
+    prefs: sanitizarPrefs(d?.prefs, prefsBase),
+    skipClosed: typeof d?.skipClosed === "boolean" ? d.skipClosed : true,
+    lockedSecs: sanitizarMapaClave(d?.lockedSecs),
+    excludedSecs: sanitizarMapaLista(d?.excludedSecs),
+    favorites: sanitizarLista(d?.favorites),
+    manualSel: sanitizarMapaClave(d?.manualSel),
+    disabledSubs: sanitizarLista(d?.disabledSubs),
+    origenPlan: sanitizarOrigen(d?.origenPlan),
+  };
+}
+
 // Devuelve materias con la forma que espera la interfaz; descarta lo que no tiene arreglo.
 // Conserva los campos extra de cada materia y sección (compatibilidad hacia adelante).
 export function sanitizarSubs(raw) {
@@ -232,14 +295,18 @@ export function computeWeekMask(slots) {
 // todo puede congelar el navegador. Al llegar al límite se corta la búsqueda
 // y se marca `truncated:true` para que la interfaz pueda avisar.
 export const DEFAULT_MAX_COMBOS = 25000;
+// Tope de nodos visitados (determinista). El de resultados no basta: sin horarios posibles
+// la búsqueda puede recorrer millones de ramas sin producir ninguna y congelar la página.
+// Si se agota, `agotado:true` avisa de que el resultado puede estar incompleto.
+export const DEFAULT_MAX_NODOS = 1000000;
 
-export function backtrackCombos(pools, maxResults = DEFAULT_MAX_COMBOS) {
+export function backtrackCombos(pools, maxResults = DEFAULT_MAX_COMBOS, maxNodos = DEFAULT_MAX_NODOS) {
   const n = pools.length;
-  if (n === 0) return { combos:[], truncated:false };
-  for (let i=0; i<n; i++) if (pools[i].length === 0) return { combos:[], truncated:false };
+  if (n === 0) return { combos:[], truncated:false, agotado:false };
+  for (let i=0; i<n; i++) if (pools[i].length === 0) return { combos:[], truncated:false, agotado:false };
   const results = [];
   const combo = new Array(n);
-  let truncated = false;
+  let truncated = false, agotado = false, nodos = 0;
 
   function go(i, usedMask) {
     const pool = pools[i];
@@ -247,18 +314,19 @@ export function backtrackCombos(pools, maxResults = DEFAULT_MAX_COMBOS) {
     for (let k=0; k<pool.length; k++) {
       const sec = pool[k];
       if ((sec.weekMask & usedMask) !== 0n) continue; // poda: ni se construye el resto
+      if (++nodos > maxNodos) { agotado = true; return; }
       combo[i] = sec;
       if (isLast) {
         results.push(combo.slice());
         if (results.length >= maxResults) { truncated = true; return; }
       } else {
         go(i+1, usedMask | sec.weekMask);
-        if (truncated) return;
+        if (truncated || agotado) return;
       }
     }
   }
   go(0, 0n);
-  return { combos:results, truncated };
+  return { combos:results, truncated, agotado };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -808,14 +876,17 @@ function cargarLectorPdf() {
   return lector ||= new Promise((ok, mal) => {
     const s = document.createElement("script");
     s.src = urlPublicada("lector-pdf.js");
+    // Integridad: el navegador rechaza el script si no coincide con el compilado junto a esta versión
+    if (typeof __LECTOR_SRI__ !== "undefined" && __LECTOR_SRI__) { s.integrity = __LECTOR_SRI__; s.crossOrigin = "anonymous"; }
     s.onload = () => ok(globalThis.ArmaLectorPdf);
-    s.onerror = () => { lector = null; s.remove(); mal(new Error("No se pudo descargar el lector de PDF.")); };
+    s.onerror = () => { lector = null; s.remove(); mal(new Error("No se pudo descargar el lector de PDF. Si abriste una copia guardada de ArmaHorario.html, descarga la versión más reciente.")); };
     document.head.appendChild(s);
   });
 }
 
 // El PDF se procesa en el navegador; no se envía a ningún servidor
 export async function leerInforme(archivo) {
+  if (archivo.size > 15 * 1024 * 1024) throw new Error("El PDF supera los 15 MB; no parece un informe de avance.");
   const leer = await cargarLectorPdf();
   return analizarInforme(await leer(new Uint8Array(await archivo.arrayBuffer())));
 }

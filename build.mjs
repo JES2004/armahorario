@@ -85,19 +85,6 @@ const generarHtml = {
   },
 };
 
-const opciones = {
-  entryPoints: ["src/index.jsx"],
-  bundle: true,
-  minify: true,
-  jsx: "automatic",
-  format: "iife",
-  charset: "utf8",
-  define: { "process.env.NODE_ENV": '"production"' },
-  write: false,
-  logLevel: "warning",
-  plugins: [generarHtml],
-};
-
 // Lector de PDF aparte: se descarga solo al subir un informe
 await esbuild.build({
   entryPoints: ["src/lectorPdf.js"],
@@ -108,6 +95,22 @@ await esbuild.build({
   charset: "utf8",
   logLevel: "error",
 });
+
+// Hash de integridad del lector (sha384): la aplicación lo exige al cargarlo desde el sitio publicado
+const sriLector = "sha384-" + createHash("sha384").update(await readFile("dist/lector-pdf.js")).digest("base64");
+
+const opciones = {
+  entryPoints: ["src/index.jsx"],
+  bundle: true,
+  minify: true,
+  jsx: "automatic",
+  format: "iife",
+  charset: "utf8",
+  define: { "process.env.NODE_ENV": '"production"', __LECTOR_SRI__: JSON.stringify(sriLector) },
+  write: false,
+  logLevel: "warning",
+  plugins: [generarHtml],
+};
 
 if (watch) {
   const ctx = await esbuild.context(opciones);
