@@ -73,3 +73,4 @@ No hay pruebas automáticas ni linter.
 - Los datos importados o guardados pasan por `sanitizarSubs`/`sanitizarSlots`; los archivos se limitan a `MAX_ARCHIVO` (2 MB); `exportLibraryTxt` escapa con `escapeHtml`.
 - `build.mjs` emite una CSP por hash: un `<script>` en línea nuevo, un `fetch` a otro dominio o un `eval` quedan bloqueados hasta ajustarla.
 - Estilos en línea; los colores de tema usan variables CSS en claro y oscuro.
+- Pruebas: `npm test` (node:test, carpeta `test/`) cubre sanitizadores, búsqueda y cifrado; corre en CI antes de compilar. Al cambiar esas piezas, añadir o ajustar su prueba.
