@@ -106,7 +106,7 @@ const opciones = {
   jsx: "automatic",
   format: "iife",
   charset: "utf8",
-  define: { "process.env.NODE_ENV": '"production"', __LECTOR_SRI__: JSON.stringify(sriLector) },
+  define: { "process.env.NODE_ENV": '"production"', __LECTOR_SRI__: JSON.stringify(sriLector), __SITIO__: JSON.stringify(SITIO_PUBLICADO + "/armahorario/") },
   write: false,
   logLevel: "warning",
   plugins: [generarHtml],

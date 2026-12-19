@@ -698,13 +698,16 @@ export function parseFromHTML(html) {
 
 export function parseBulkHTML(html) {
   const div=parseInerte(html);
+  // Un solo recorrido indexa los ids (el primero gana, igual que querySelector); buscar cada uno con querySelector era cuadrático
+  const porId=new Map();
+  for(const el of div.querySelectorAll("[id]")) if(!porId.has(el.id)) porId.set(el.id,el);
   return Array.from(div.querySelectorAll("[id*=\"MTG_CLASS_NBR$span\"]")).map(sp=>{
     const n=(sp.id.match(/\$span\$(\d+)/)||[])[1]; if(!n) return null;
-    const img=div.querySelector(`[id="win0divDERIVED_CLSRCH_SSR_STATUS_LONG$${n}"]`)?.querySelector("img");
+    const img=porId.get(`win0divDERIVED_CLSRCH_SSR_STATUS_LONG$${n}`)?.querySelector("img");
     return mkSec(sp.textContent?.trim()||"",
-      div.querySelector(`[id="MTG_DAYTIME$${n}"]`)?.textContent||"",
-      div.querySelector(`[id="MTG_ROOM$${n}"]`)?.textContent||"",
-      div.querySelector(`[id="MTG_INSTR$${n}"]`)?.textContent||"",
+      porId.get(`MTG_DAYTIME$${n}`)?.textContent||"",
+      porId.get(`MTG_ROOM$${n}`)?.textContent||"",
+      porId.get(`MTG_INSTR$${n}`)?.textContent||"",
       img?.getAttribute("alt")||"");
   }).filter(s=>s&&(s.classNbr||s.slots.length>0));
 }
@@ -857,7 +860,8 @@ export function exportLibraryTxt(subs) {
 
 // Archivos publicados junto al sitio. Al abrir el HTML como archivo local
 // se consulta la copia publicada en GitHub Pages.
-const SITIO = "https://jes2004.github.io/armahorario/";
+// La URL publicada se define una sola vez en build.mjs (__SITIO__)
+const SITIO = typeof __SITIO__ !== "undefined" ? __SITIO__ : "https://jes2004.github.io/armahorario/";
 const urlPublicada = nombre => (location.protocol.startsWith("http") ? "" : SITIO) + nombre;
 
 async function descargarCifrado(nombre, clave) {
